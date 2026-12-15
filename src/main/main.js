@@ -12,7 +12,7 @@ const moment = require('moment');
 const { pinyin } = require('pinyin');
 
 const {
-    createMainWindow, getMainWin, getStatus, updateStatus, checkAppUpdate, exportBackups,
+    createMainWindow, showMainWindow, getMainWin, getStatus, updateStatus, checkAppUpdate, exportBackups,
     importBackups, browseLocalSave, deleteLocalSave, readJsonFile, writeJsonFile,
     osKeyMap, loadSettings, saveSettings, getSettings,
     moveFilesWithProgress, getCurrentVersion, getLatestVersion, updateApp,
@@ -49,11 +49,16 @@ if (!gotTheLock) {
         const gsmPath = argv.find(arg => arg.toLowerCase().endsWith('.gsmr'));
         const uriPath = argv.find(arg => arg.startsWith('gamesavemanager://'));
         if (gsmPath) {
+            showMainWindow();
             getMainWin().webContents.send('open-import-modal', gsmPath);
         }
         else if (uriPath) {
             const action = uriPath.replace('gamesavemanager://', '').replace('/', '');
             ipcMain.emit('notification-action', null, action);
+        }
+        else {
+            // Launching the app again brings back a window hidden in the tray
+            showMainWindow();
         }
     });
 
@@ -105,6 +110,7 @@ app.whenReady().then(async () => {
 
     app.on("activate", () => {
         if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+        else showMainWindow();
     });
 });
 

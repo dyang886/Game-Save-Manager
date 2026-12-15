@@ -18,6 +18,7 @@
         "save-settings-success": "設定儲存成功",
         "save-settings-error": "設定儲存失敗",
         "launch_at_startup": "開機自啟",
+        "minimize_to_tray_on_close": "關閉時最小化至系統匣",
         "auto_app_update": "自動檢查軟體更新",
         "auto_db_update": "自動更新資料庫",
         "save_uninstalled_games": "顯示未安裝的遊戲（需完整資料庫掃描）",
@@ -32,6 +33,10 @@
         "bilibili": "B站作者首頁：",
         "load_failed": "載入失敗",
         "update": "立即更新"
+    },
+    "tray": {
+        "show_window": "顯示視窗",
+        "quit": "結束"
     },
     "main": {
         "title": "遊戲存檔管理器",

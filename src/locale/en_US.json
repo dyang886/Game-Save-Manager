@@ -18,6 +18,7 @@
         "save-settings-success": "Successfully saved settings",
         "save-settings-error": "Failed to save settings",
         "launch_at_startup": "Launch at startup",
+        "minimize_to_tray_on_close": "Minimize to tray when closed",
         "auto_app_update": "Check software update automatically",
         "auto_db_update": "Update database automatically",
         "save_uninstalled_games": "Display uninstalled games (needs full database scan)",
@@ -32,6 +33,10 @@
         "bilibili": "Bilibili: ",
         "load_failed": "Failed to load",
         "update": "Update Now"
+    },
+    "tray": {
+        "show_window": "Show Window",
+        "quit": "Quit"
     },
     "main": {
         "title": "Game Save Manager",

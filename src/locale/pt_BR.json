@@ -18,6 +18,7 @@
         "save-settings-success": "Configurações salvas com sucesso",
         "save-settings-error": "Falha ao salvar as configurações",
         "launch_at_startup": "Iniciar junto com o sistema",
+        "minimize_to_tray_on_close": "Minimizar para a bandeja ao fechar",
         "auto_app_update": "Verificar atualizações do programa automaticamente",
         "auto_db_update": "Atualizar o banco de dados automaticamente",
         "save_uninstalled_games": "Exibir jogos desinstalados (requer uma verificação completa do banco de dados)",
@@ -32,6 +33,10 @@
         "bilibili": "Bilibili: ",
         "load_failed": "Falha ao carregar",
         "update": "Atualizar agora"
+    },
+    "tray": {
+        "show_window": "Mostrar janela",
+        "quit": "Sair"
     },
     "main": {
         "title": "Game Save Manager",

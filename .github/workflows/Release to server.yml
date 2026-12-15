@@ -35,7 +35,7 @@ jobs:
         run: |
           gh release download ${{ github.event.release.tag_name }} --pattern "${{ steps.get_version.outputs.local_installer_name }}"
 
-      - name: Delete previous stable installers from S3
+      - name: Delete previous installers from S3
         env:
           S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
           S3_GSM_PREFIX: "GSM"
@@ -43,9 +43,8 @@ jobs:
           aws s3 rm "s3://${S3_BUCKET_NAME}/${S3_GSM_PREFIX}/" \
             --recursive \
             --exclude "*" \
-            --include "Game Save Manager Setup*.exe" \
-            --exclude "*beta*"
-          echo "Previous stable installers deleted from s3://${S3_BUCKET_NAME}/${S3_GSM_PREFIX}/"
+            --include "Game Save Manager Setup*.exe"
+          echo "Previous stable and beta installers deleted from s3://${S3_BUCKET_NAME}/${S3_GSM_PREFIX}/"
 
       - name: Upload new installer to AWS S3
         env:

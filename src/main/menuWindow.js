@@ -65,7 +65,7 @@ function attachParentListeners(parent) {
 
     // Any parent movement invalidates the anchor, so dismiss instead of chasing it.
     const dismiss = () => hideRowMenu();
-    const events = ['move', 'resize', 'blur', 'minimize'];
+    const events = ['move', 'resize', 'blur', 'minimize', 'hide'];
     events.forEach(name => parent.on(name, dismiss));
     parentListeners = { parent, dismiss, events };
 

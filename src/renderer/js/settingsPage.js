@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const backupPathButton = document.getElementById('select-path');
     const maxBackupsInput = document.getElementById('max-backups');
     const launchAtStartupCheckbox = document.getElementById('launch-at-startup');
+    const minimizeToTrayCheckbox = document.getElementById('minimize-to-tray-on-close');
     const autoAppUpdateCheckbox = document.getElementById('auto-app-update');
     const autoDbUpdateCheckbox = document.getElementById('auto-db-update');
     const saveUninstalledCheckbox = document.getElementById('save-uninstalled-games');
@@ -28,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
             backupPathInput.value = settings.backupPath;
             maxBackupsInput.value = settings.maxBackups;
             launchAtStartupCheckbox.checked = settings.launchAtStartup;
+            minimizeToTrayCheckbox.checked = settings.minimizeToTrayOnClose;
             autoAppUpdateCheckbox.checked = settings.autoAppUpdate;
             autoDbUpdateCheckbox.checked = settings.autoDbUpdate;
             saveUninstalledCheckbox.checked = settings.saveUninstalledGames;
@@ -99,6 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const settingsUpdates = {
                 maxBackups: maxBackupsInput.value,
                 launchAtStartup: launchAtStartupCheckbox.checked,
+                minimizeToTrayOnClose: minimizeToTrayCheckbox.checked,
                 autoAppUpdate: autoAppUpdateCheckbox.checked,
                 autoDbUpdate: autoDbUpdateCheckbox.checked
             };

@@ -1,4 +1,4 @@
-const { BrowserWindow, Menu, Notification, app, dialog, ipcMain, shell } = require('electron');
+const { BrowserWindow, Menu, Notification, Tray, app, dialog, ipcMain, nativeImage, shell } = require('electron');
 
 const fs = require('fs');
 const fsOriginal = require('original-fs');
@@ -22,12 +22,16 @@ const {
 let win;
 let settingsWin;
 let aboutWin;
+let tray = null;
+let isQuitting = false;
 let settings;
 let writeQueue = Promise.resolve();
 let updatingApp = false;
 
 const appVersion = app.getVersion();
 const API_TIMEOUT = 15000;  // every API call
+// Passed by the Windows login item, so a launch at startup can be told from one by the user
+const OPENED_AT_LOGIN_ARG = '--opened-at-login';
 let status = {
     backuping: false,
     scanning_full: false,
@@ -154,11 +158,16 @@ const initializeMenu = () => {
 // Main window
 const createMainWindow = async () => {
     let main_window_size = [1150, 750];
+    updateTray();
+    // Only the first window of a launch at startup goes straight to the tray
+    const startHidden = !win && Boolean(tray) && process.argv.includes(OPENED_AT_LOGIN_ARG);
+
     win = new BrowserWindow({
         width: main_window_size[0],
         height: main_window_size[1],
         minWidth: main_window_size[0],
         minHeight: main_window_size[1],
+        show: !startHidden,
         icon: path.join(__dirname, "../assets/logo.ico"),
         webPreferences: {
             preload: path.join(__dirname, "../preload/preload.js"),
@@ -173,6 +182,19 @@ const createMainWindow = async () => {
     const menu = Menu.buildFromTemplate(initializeMenu());
     Menu.setApplicationMenu(menu);
 
+    // The tray exists only while close-to-tray is on, so a hidden window can always come back
+    win.on("close", (event) => {
+        if (tray && !isQuitting) {
+            event.preventDefault();
+            win.hide();
+        }
+    });
+
+    // A window that refuses to close must not hold up a Windows shutdown or sign-out
+    win.on("session-end", () => {
+        isQuitting = true;
+    });
+
     win.on("closed", () => {
         BrowserWindow.getAllWindows().forEach((window) => {
             if (window !== win) {
@@ -185,6 +207,47 @@ const createMainWindow = async () => {
         }
     });
 };
+
+function showMainWindow() {
+    if (!win || win.isDestroyed()) return;
+
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+}
+
+function getTrayIcon() {
+    if (process.platform === 'win32') {
+        return path.join(__dirname, "../assets/logo.ico");
+    }
+    return nativeImage.createFromPath(path.join(__dirname, "../assets/logo.png")).resize({ width: 16, height: 16 });
+}
+
+// Creates or removes the tray to match the setting; rebuilt each call so language changes reach it
+function updateTray() {
+    if (!settings.minimizeToTrayOnClose) {
+        tray?.destroy();
+        tray = null;
+        return;
+    }
+
+    if (!tray) {
+        tray = new Tray(getTrayIcon());
+        tray.on("click", showMainWindow);
+    }
+
+    tray.setToolTip(i18next.t("main.title"));
+    tray.setContextMenu(Menu.buildFromTemplate([
+        { label: i18next.t("tray.show_window"), click: showMainWindow },
+        { type: "separator" },
+        { label: i18next.t("tray.quit"), click: () => app.quit() },
+    ]));
+}
+
+// app.quit() passes here first, so the window is then allowed to close instead of hiding
+app.on("before-quit", () => {
+    isQuitting = true;
+});
 
 
 // ======================================================================
@@ -1005,7 +1068,7 @@ function setLaunchAtStartup(enabled) {
 
     if (process.platform === 'win32') {
         loginItemSettings.path = process.execPath;
-        loginItemSettings.args = [];
+        loginItemSettings.args = [OPENED_AT_LOGIN_ARG];
         loginItemSettings.name = 'Game Save Manager';
     }
 
@@ -1039,6 +1102,7 @@ const loadSettings = () => {
         exportPath: "",
         maxBackups: 5,
         launchAtStartup: false,
+        minimizeToTrayOnClose: false,
         autoAppUpdate: true,
         autoDbUpdate: false,
         backupAllAccounts: false,
@@ -1088,6 +1152,10 @@ async function saveSettings(keyOrUpdates, value) {
             setLaunchAtStartup(updates.launchAtStartup);
         }
 
+        if (changedKeys.includes('minimizeToTrayOnClose')) {
+            updateTray();
+        }
+
         if (changedKeys.includes('theme')) {
             BrowserWindow.getAllWindows().forEach((window) => {
                 window.webContents.send('apply-theme', updates.theme);
@@ -1108,6 +1176,7 @@ async function saveSettings(keyOrUpdates, value) {
             });
             const menu = Menu.buildFromTemplate(initializeMenu());
             Menu.setApplicationMenu(menu);
+            updateTray();
         }
 
         return true;
@@ -1195,6 +1264,7 @@ async function moveFilesWithProgress(sourceDir, destinationDir) {
 
 module.exports = {
     createMainWindow,
+    showMainWindow,
     getMainWin: () => win,
     getStatus: () => status,
     updateStatus,
