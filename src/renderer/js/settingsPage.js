@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const backupPathInput = document.getElementById('backup-path');
     const backupPathButton = document.getElementById('select-path');
     const maxBackupsInput = document.getElementById('max-backups');
+    const archiveBackupsCheckbox = document.getElementById('archive-backups');
     const launchAtStartupCheckbox = document.getElementById('launch-at-startup');
     const minimizeToTrayCheckbox = document.getElementById('minimize-to-tray-on-close');
     const autoAppUpdateCheckbox = document.getElementById('auto-app-update');
@@ -28,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
             languageSelect.value = settings.language;
             backupPathInput.value = settings.backupPath;
             maxBackupsInput.value = settings.maxBackups;
+            archiveBackupsCheckbox.checked = settings.archiveBackups;
             launchAtStartupCheckbox.checked = settings.launchAtStartup;
             minimizeToTrayCheckbox.checked = settings.minimizeToTrayOnClose;
             autoAppUpdateCheckbox.checked = settings.autoAppUpdate;
@@ -100,6 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const settingsUpdates = {
                 maxBackups: maxBackupsInput.value,
+                archiveBackups: archiveBackupsCheckbox.checked,
                 launchAtStartup: launchAtStartupCheckbox.checked,
                 minimizeToTrayOnClose: minimizeToTrayCheckbox.checked,
                 autoAppUpdate: autoAppUpdateCheckbox.checked,

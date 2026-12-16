@@ -16,7 +16,7 @@ const sqlite3 = require('sqlite3');
 const {
     getMainWin, getStatus, updateStatus, getSignedDownload, getGameDisplayName,
     mapConcurrent, calculateDirectorySize, walkDirectory, readJsonFile, writeJsonFile,
-    ensureWritable, getNewestBackup, fsOriginalCopyFolder,
+    ensureWritable, getNewestBackup, fsOriginalCopyFolder, run7za,
     findGameInstallPath, osKeyMap, getSettings, saveSettings
 } = require('./global');
 const { getGameData, getAllAccountIds, resolvePlaceholder } = require('./gameData');
@@ -797,6 +797,39 @@ async function fillRegistryPathUid(templatedPath, basePath, placeholderMappings)
 // ======================================================================
 // Backing up
 // ======================================================================
+const ARCHIVE_NAME = 'backup.zip';
+
+// Packs the path folders into one archive; on failure the backup stays as plain folders
+async function archiveBackup(instancePath, backupConfig) {
+    const archivePath = path.join(instancePath, ARCHIVE_NAME);
+    const folders = backupConfig.backup_paths.map(backupPath => backupPath.folder_name);
+    const retry = { force: true, maxRetries: 5, retryDelay: 100 };
+
+    try {
+        // Recorded so a restore can compare against the local save without unpacking
+        const modified = await Promise.all(folders.map(async folder =>
+            (await walkDirectory(path.join(instancePath, folder))).modifiedMs));
+
+        // A backup made in the same minute shares this folder
+        await fsOriginal.promises.rm(archivePath, retry);
+        // -mcu=on stores file names as UTF-8, so they survive a PC with another code page
+        await run7za(['a', '-tzip', '-mcu=on', '-mx=1', ARCHIVE_NAME, ...folders], instancePath);
+
+        backupConfig.backup_paths.forEach((backupPath, index) => { backupPath.modified = modified[index]; });
+        backupConfig.archive = ARCHIVE_NAME;
+
+    } catch (error) {
+        console.error(`Could not archive backup at ${instancePath}: ${error.message}`);
+        await fsOriginal.promises.rm(archivePath, retry).catch(() => { });
+        return;
+    }
+
+    for (const folder of folders) {
+        await fsOriginal.promises.rm(path.join(instancePath, folder), { ...retry, recursive: true })
+            .catch(error => console.error(`Could not remove ${folder} at ${instancePath}: ${error.message}`));
+    }
+}
+
 async function backupGame(gameObj) {
     const gameBackupPath = path.join(getSettings().backupPath, gameObj.wiki_page_id.toString());
 
@@ -854,6 +887,10 @@ async function backupGame(gameObj) {
                     install_folder: gameObj.install_folder || null
                 });
             }
+        }
+
+        if (getSettings().archiveBackups && backupConfig.backup_paths.length > 0) {
+            await archiveBackup(backupInstancePath, backupConfig);
         }
 
         // Sized before the config exists, so it matches a later walk of this folder

@@ -2,6 +2,7 @@ const { BrowserWindow, dialog } = require('electron');
 
 const { exec } = require('child_process');
 const fsOriginal = require('original-fs');
+const os = require('os');
 const path = require('path');
 const util = require('util');
 
@@ -11,7 +12,7 @@ const moment = require('moment');
 const { resolvePlaceholder } = require('./gameData');
 const {
     getGameDisplayName, mapConcurrent, calculateDirectorySize, readJsonFile, writeJsonFile,
-    ensureWritable, fsOriginalCopyFolder,
+    ensureWritable, fsOriginalCopyFolder, run7za,
     findGameInstallPath, getLatestModificationTime, getSettings
 } = require('./global');
 
@@ -99,6 +100,7 @@ async function fetchBackups(wikiIdFolderPath, wikiId, errors, sizeAllBackups = f
                 zh_CN: backupConfig.zh_CN,
                 backup_size: backupConfig.backup_size ?? null,
                 backup_paths: backupConfig.backup_paths,
+                archive: backupConfig.archive || null,
                 is_permanent: backupConfig.is_permanent || false,
                 custom_name: backupConfig.custom_name || ''
             };
@@ -166,6 +168,7 @@ async function restoreGame(gameObj, userActionForAll) {
     let gameNotInstalled = false;
     let steamNotInstalled = false;
     let ubisoftNotInstalled = false;
+    let extractedPath = null;
 
     try {
         const gameBackupPath = path.join(getSettings().backupPath, gameObj.wiki_page_id.toString());
@@ -174,11 +177,19 @@ async function restoreGame(gameObj, userActionForAll) {
         const latestBackupFolder = gameObj.backups.sort((a, b) => b.date.localeCompare(a.date))[0];
         const latestBackupPath = path.join(gameBackupPath, latestBackupFolder.date);
 
+        // An archived backup is unpacked to a temp folder, and only once the restore goes ahead
+        const archivePath = latestBackupFolder.archive
+            && path.join(latestBackupPath, path.basename(latestBackupFolder.archive));
+        if (archivePath) {
+            extractedPath = await fsOriginal.promises.mkdtemp(path.join(os.tmpdir(), 'GSMRestoreTemp-'));
+        }
+        const sourceRoot = extractedPath || latestBackupPath;
+
         for (const backupPath of latestBackupFolder.backup_paths) {
-            const sourcePath = path.join(latestBackupPath, backupPath.folder_name);
+            const sourcePath = path.join(sourceRoot, backupPath.folder_name);
             const destinationPath = resolveTemplatedRestorePath(backupPath.template, backupPath.install_folder);
 
-            if (!fsOriginal.existsSync(sourcePath)) {
+            if (!archivePath && !fsOriginal.existsSync(sourcePath)) {
                 console.warn(`Source path does not exist: ${sourcePath}`);
                 continue;
             }
@@ -198,7 +209,10 @@ async function restoreGame(gameObj, userActionForAll) {
                 continue;
             }
 
-            pathsToCheck.push({ sourcePath, destinationPath, backupType: backupPath.type });
+            pathsToCheck.push({
+                sourcePath, destinationPath, backupType: backupPath.type,
+                modified: archivePath ? backupPath.modified : undefined
+            });
         }
 
         // Check for any conflicts before proceeding with the restore
@@ -209,6 +223,10 @@ async function restoreGame(gameObj, userActionForAll) {
         }
         if (shouldProceed.skip) {
             return { action: localActionForAll, error: `${i18next.t('alert.restore_game_error', { game_name: getGameDisplayName(gameObj) })}: ${i18next.t('alert.manually_skipped')}` };
+        }
+
+        if (archivePath) {
+            await run7za(['x', archivePath, `-o${extractedPath}`]);
         }
 
         // Proceed with restoring all paths based on user's decision
@@ -246,6 +264,11 @@ async function restoreGame(gameObj, userActionForAll) {
     } catch (error) {
         console.error(`Error during restore for game: ${getGameDisplayName(gameObj)}`, error.stack);
         return { action: localActionForAll, error: `${i18next.t('alert.restore_game_error', { game_name: getGameDisplayName(gameObj) })}: ${error.message}` };
+
+    } finally {
+        if (extractedPath) {
+            await fsOriginal.promises.rm(extractedPath, { recursive: true, force: true }).catch(() => { });
+        }
     }
 }
 
@@ -254,8 +277,11 @@ async function shouldSkip(pathsToCheck, gameDisplayName, userActionForAll) {
     let latestDestModTime = new Date(0);
 
     // Loop through each source-destination pair to find the latest modification times
-    for (const { sourcePath, destinationPath } of pathsToCheck) {
-        const srcModTime = await getLatestModificationTime(sourcePath);
+    for (const { sourcePath, destinationPath, modified } of pathsToCheck) {
+        // An archived backup carries the time recorded when it was made
+        const srcModTime = Number.isFinite(modified)
+            ? moment(modified).startOf('minute').toDate()
+            : await getLatestModificationTime(sourcePath);
         const destModTime = await getLatestModificationTime(destinationPath);
 
         if (srcModTime > latestSourceModTime) {

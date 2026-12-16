@@ -4,7 +4,7 @@ const fs = require('fs');
 const fsOriginal = require('original-fs');
 const os = require('os');
 const path = require('path');
-const { exec, spawn } = require('child_process');
+const { exec, execFile, spawn } = require('child_process');
 
 const i18next = require('i18next');
 const moment = require('moment');
@@ -615,6 +615,21 @@ function getNewestBackup(wiki_page_id) {
     return moment(latestBackup, 'YYYY-MM-DD_HH-mm').format('YYYY/MM/DD HH:mm');
 }
 
+const sevenZipPath = () => sevenBin.path7za.replace('app.asar', 'app.asar.unpacked');
+
+// Below normal priority: an auto backup can run while the game does
+async function run7za(args, cwd) {
+    await new Promise((resolve, reject) => {
+        const child = execFile(sevenZipPath(), [...args, '-y', '-bso0', '-bsp0'], { cwd, windowsHide: true },
+            (error, stdout, stderr) => error
+                ? reject(new Error(stderr.trim().replace(/\s*[\r\n]+\s*/g, ' ') || error.message))
+                : resolve());
+        try {
+            os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+        } catch { }
+    });
+}
+
 // Async: a sync copy holds the event loop for its whole duration, freezing the window
 async function fsOriginalCopyFolder(source, target) {
     await fsOriginal.promises.mkdir(target, { recursive: true });
@@ -709,7 +724,7 @@ async function exportBackups(count, exportPath, wikiIds = null) {
             const sevenOptions = {
                 yes: true,
                 recursive: true,
-                $bin: sevenBin.path7za.replace('app.asar', 'app.asar.unpacked'),
+                $bin: sevenZipPath(),
                 $progress: true,
                 $raw: []
             };
@@ -758,7 +773,7 @@ async function importBackups(gsmPath) {
             const sevenOptions = {
                 yes: true,
                 recursive: true,
-                $bin: sevenBin.path7za.replace('app.asar', 'app.asar.unpacked'),
+                $bin: sevenZipPath(),
                 $progress: true,
                 $raw: []
             };
@@ -1111,6 +1126,7 @@ const loadSettings = () => {
         backupPath: path.join(appDataPath, "GSM Backups"),
         exportPath: "",
         maxBackups: 5,
+        archiveBackups: false,
         launchAtStartup: false,
         minimizeToTrayOnClose: false,
         autoAppUpdate: true,
@@ -1295,6 +1311,7 @@ module.exports = {
     ensureWritable,
     getNewestBackup,
     fsOriginalCopyFolder,
+    run7za,
     exportBackups,
     importBackups,
     browseLocalSave,
