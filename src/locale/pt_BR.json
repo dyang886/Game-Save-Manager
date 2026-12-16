@@ -18,7 +18,7 @@
         "save-settings-success": "Configurações salvas com sucesso",
         "save-settings-error": "Falha ao salvar as configurações",
         "launch_at_startup": "Iniciar junto com o sistema",
-        "minimize_to_tray_on_close": "Minimizar para a bandeja ao fechar",
+        "minimize_to_tray_on_close": "Minimizar para a bandeja do sistema ao fechar",
         "auto_app_update": "Verificar atualizações do programa automaticamente",
         "auto_db_update": "Atualizar o banco de dados automaticamente",
         "save_uninstalled_games": "Exibir jogos desinstalados (requer uma verificação completa do banco de dados)",
@@ -36,7 +36,7 @@
     },
     "tray": {
         "show_window": "Mostrar janela",
-        "quit": "Sair"
+        "exit": "Sair"
     },
     "main": {
         "title": "Game Save Manager",
@@ -192,6 +192,7 @@
         "updating_database": "Atualizando o banco de dados...",
         "error_during_db_update": "Ocorreu um erro ao atualizar o banco de dados",
         "update_db_success": "Banco de dados atualizado com sucesso",
+        "db_already_up_to_date": "O banco de dados já está atualizado",
         "game_not_installed": "Jogo não instalado",
         "steam_not_installed": "Steam não instalada",
         "ubisoft_not_installed": "Ubisoft não instalada",

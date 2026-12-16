@@ -18,6 +18,7 @@ const {
     CLIENT_API_KEY = '',
     signedGet = () => { throw new Error('Request signing is unavailable in this build'); },
 } = require('./secret_config');
+const { edgeRoutes, edgeRegion } = require('./download');
 
 let win;
 let settingsWin;
@@ -30,7 +31,7 @@ let updatingApp = false;
 
 const appVersion = app.getVersion();
 const API_TIMEOUT = 15000;  // every API call
-// Passed by the Windows login item, so a launch at startup can be told from one by the user
+// Added by the Windows login item, so a launch at startup can be told apart from a manual one
 const OPENED_AT_LOGIN_ARG = '--opened-at-login';
 let status = {
     backuping: false,
@@ -240,7 +241,7 @@ function updateTray() {
     tray.setContextMenu(Menu.buildFromTemplate([
         { label: i18next.t("tray.show_window"), click: showMainWindow },
         { type: "separator" },
-        { label: i18next.t("tray.quit"), click: () => app.quit() },
+        { label: i18next.t("tray.exit"), click: () => app.quit() },
     ]));
 }
 
@@ -261,19 +262,26 @@ function resource_path(resource_name) {
     }
 }
 
-async function getSignedDownloadUrl(filePathOnS3) {
+// { url, routes } for a file, or null; routes are only picked for viewers in China
+async function getSignedDownload(filePathOnS3) {
     if (!SIGNED_URL_DOWNLOAD_ENDPOINT || !CLIENT_API_KEY) {
         console.error("Error: API Gateway endpoint or Client API Key is not configured.");
         return null;
     }
 
+    const params = { 'filePath': filePathOnS3 };
+    const region = edgeRegion();
+    if (region) {
+        params.edgeRegion = region;
+    }
+
     try {
-        const response = await signedGet(SIGNED_URL_DOWNLOAD_ENDPOINT, { 'filePath': filePathOnS3 }, API_TIMEOUT);
+        const response = await signedGet(SIGNED_URL_DOWNLOAD_ENDPOINT, params, API_TIMEOUT);
 
         const data = response.data;
         const signedUrl = data.signedUrl;
         if (signedUrl) {
-            return signedUrl;
+            return { url: signedUrl, routes: edgeRoutes(data.edges, signedUrl) };
         } else {
             console.error(`Error: 'signedUrl' not found in response. Response: ${JSON.stringify(data)}`);
             return null;
@@ -436,9 +444,9 @@ async function updateApp(latest_version) {
         aboutWin?.webContents.send('app-update-ended');
     };
 
-    // The updater cannot sign its own requests, so it is handed a ready signed URL.
-    const signedUrl = await getSignedDownloadUrl(s3Path);
-    if (!signedUrl) {
+    // The updater cannot sign its own requests, so it is handed a ready signed URL and its routes.
+    const download = await getSignedDownload(s3Path);
+    if (!download) {
         releaseUpdate();
         win?.webContents.send('show-alert', 'error', i18next.t('alert.app_update_failed'));
         return;
@@ -446,7 +454,9 @@ async function updateApp(latest_version) {
 
     try {
         const escape = (value) => String(value).replace(/'/g, "''");
-        const argsLine = `--pid ${process.pid} --s3-path "${escape(s3Path)}" --url "${escape(signedUrl)}"`
+        // Routes are IPv4 addresses or "dns", so they need no quoting
+        const routesArg = download.routes.length ? ` --routes ${download.routes.join(',')}` : '';
+        const argsLine = `--pid ${process.pid} --s3-path "${escape(s3Path)}" --url "${escape(download.url)}"${routesArg}`
             + ` --theme ${escape(settings.theme)} --language ${escape(settings.language)}`;
         const launcher = spawn('powershell.exe', ['-NoProfile', '-Command',
             `Start-Process -FilePath '${escape(updaterPath)}' -ArgumentList '${argsLine}' -Verb RunAs -Wait`
@@ -1268,7 +1278,7 @@ module.exports = {
     getMainWin: () => win,
     getStatus: () => status,
     updateStatus,
-    getSignedDownloadUrl,
+    getSignedDownload,
     getCurrentVersion: () => appVersion,
     getLatestVersion,
     checkAppUpdate,

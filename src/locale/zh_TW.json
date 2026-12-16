@@ -35,8 +35,8 @@
         "update": "立即更新"
     },
     "tray": {
-        "show_window": "顯示視窗",
-        "quit": "結束"
+        "show_window": "顯示主視窗",
+        "exit": "結束"
     },
     "main": {
         "title": "遊戲存檔管理器",
@@ -192,6 +192,7 @@
         "updating_database": "正在更新資料庫...",
         "error_during_db_update": "更新資料庫時發生錯誤",
         "update_db_success": "更新資料庫成功",
+        "db_already_up_to_date": "資料庫已是最新",
         "game_not_installed": "遊戲未安裝",
         "steam_not_installed": "Steam 未安裝",
         "ubisoft_not_installed": "Ubisoft 未安裝",

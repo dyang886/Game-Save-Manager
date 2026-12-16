@@ -9,14 +9,14 @@
     "clean": "rimraf dist/out",
     "start": "npm run clean && npm run tailwind:build && concurrently -k -s first -n \"TAILWIND,RENDERER,MAIN,ELECTRON\" \"npm:tailwind:watch\" \"webpack --watch --config webpack.renderer.config.js --mode development\" \"webpack --watch --config webpack.main.config.js --config webpack.preload.config.js --mode development\" \"wait-on dist/out/main/main.js && electron .\"",
     "build": "npm run clean && cross-env NODE_ENV=production npm run tailwind:build && cross-env NODE_ENV=production webpack --config webpack.main.config.js --config webpack.preload.config.js --config webpack.renderer.config.js --mode production",
-    "package": "npm run build && electron-builder --dir"
+    "package": "npm run build && electron-builder --dir && node -e \"for (const f of ['builder-debug.yml', 'builder-effective-config.yaml']) { try { require('fs').renameSync('dist/' + f, 'dist/out/' + f) } catch {} }\""
   },
   "build": {
     "extends": null,
     "icon": "./src/assets/logo.ico",
     "appId": "com.yyc.game-save-manager",
     "productName": "Game Save Manager",
-    "copyright": "Copyright © 2024-2026 Yongcan Yang",
+    "copyright": "Copyright © 2024-2027 Yongcan Yang",
     "files": [
       "dist/out/**/*",
       "!**/*.{js,cjs,mjs}.map",

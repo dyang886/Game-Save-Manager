@@ -7,7 +7,6 @@ const os = require('os');
 const path = require('path');
 const util = require('util');
 
-const axios = require('axios');
 const fse = require('fs-extra');
 const glob = require('glob');
 const i18next = require('i18next');
@@ -15,13 +14,14 @@ const moment = require('moment');
 const sqlite3 = require('sqlite3');
 
 const {
-    getMainWin, getStatus, updateStatus, getSignedDownloadUrl, getGameDisplayName,
+    getMainWin, getStatus, updateStatus, getSignedDownload, getGameDisplayName,
     mapConcurrent, calculateDirectorySize, walkDirectory, readJsonFile, writeJsonFile,
     ensureWritable, getNewestBackup, fsOriginalCopyFolder,
     findGameInstallPath, osKeyMap, getSettings, saveSettings
 } = require('./global');
 const { getGameData, getAllAccountIds, resolvePlaceholder } = require('./gameData');
 const { registryKeyExists, getRegistryChildNames, getRegistryExportSize } = require('./registry');
+const { downloadFile, fileMd5 } = require('./download');
 
 const execPromise = util.promisify(exec);
 
@@ -123,60 +123,37 @@ async function updateDatabase() {
         if (!fs.existsSync(path.dirname(dbPath))) {
             fs.mkdirSync(path.dirname(dbPath), { recursive: true });
         }
-        if (fs.existsSync(dbPath)) {
-            fs.copyFileSync(dbPath, dbTempPath);
+
+        const download = await getSignedDownload('GSM/database.db');
+        if (!download) {
+            throw new Error("Request failed.");
         }
 
-        await new Promise(async (resolve, reject) => {
-            try {
-                const databaseLink = await getSignedDownloadUrl('GSM/database.db');
-                if (!databaseLink) {
-                    throw new Error("Request failed.");
+        // The server's ETag is the file's MD5, so an unchanged database is answered with an empty 304
+        const ifNoneMatch = fs.existsSync(dbPath) ? `"${await fileMd5(dbPath)}"` : null;
+
+        let lastPercent = -1;
+        const result = await downloadFile({
+            url: download.url,
+            routes: download.routes,
+            filePath: dbTempPath,
+            ifNoneMatch,
+            onProgress: (received, total) => {
+                const percent = total ? Math.round((received / total) * 100) : 0;
+                if (percent !== lastPercent) {
+                    lastPercent = percent;
+                    getMainWin().webContents.send('update-progress', progressId, progressTitle, percent);
                 }
-                const { data, headers } = await axios({
-                    method: 'get',
-                    url: databaseLink,
-                    responseType: 'stream',
-                });
-
-                const totalSize = parseInt(headers['content-length'], 10);
-                let downloadedSize = 0;
-
-                const fileStream = fs.createWriteStream(dbTempPath);
-
-                data.on('data', (chunk) => {
-                    downloadedSize += chunk.length;
-                    const progressPercentage = Math.round((downloadedSize / totalSize) * 100);
-                    getMainWin().webContents.send('update-progress', progressId, progressTitle, progressPercentage);
-                });
-
-                data.on('error', (error) => {
-                    reject(error);
-                });
-
-                fileStream.on('finish', () => {
-                    fileStream.close(() => {
-                        resolve();
-                    });
-                });
-
-                fileStream.on('error', (error) => {
-                    reject(error);
-                });
-
-                data.pipe(fileStream);
-
-            } catch (error) {
-                reject(error);
-            }
+            },
         });
 
-        if (fs.existsSync(dbTempPath)) {
+        if (result === 'downloaded') {
             fs.copyFileSync(dbTempPath, dbPath);
             fs.unlinkSync(dbTempPath);
         }
         getMainWin().webContents.send('update-progress', progressId, progressTitle, 'end');
-        getMainWin().webContents.send('show-alert', 'success', i18next.t('alert.update_db_success'));
+        getMainWin().webContents.send('show-alert', 'success',
+            i18next.t(result === 'unchanged' ? 'alert.db_already_up_to_date' : 'alert.update_db_success'));
 
     } catch (error) {
         console.error(`An error occurred while updating the database: ${error.message}`);

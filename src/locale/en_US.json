@@ -18,7 +18,7 @@
         "save-settings-success": "Successfully saved settings",
         "save-settings-error": "Failed to save settings",
         "launch_at_startup": "Launch at startup",
-        "minimize_to_tray_on_close": "Minimize to tray when closed",
+        "minimize_to_tray_on_close": "Minimize to system tray on close",
         "auto_app_update": "Check software update automatically",
         "auto_db_update": "Update database automatically",
         "save_uninstalled_games": "Display uninstalled games (needs full database scan)",
@@ -36,7 +36,7 @@
     },
     "tray": {
         "show_window": "Show Window",
-        "quit": "Quit"
+        "exit": "Exit"
     },
     "main": {
         "title": "Game Save Manager",
@@ -192,6 +192,7 @@
         "updating_database": "Updating database...",
         "error_during_db_update": "An error occurred while updating database",
         "update_db_success": "Successfully updated database",
+        "db_already_up_to_date": "Database is already up to date",
         "game_not_installed": "Game not installed",
         "steam_not_installed": "Steam not installed",
         "ubisoft_not_installed": "Ubisoft not installed",
