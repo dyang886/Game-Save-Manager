@@ -16,9 +16,11 @@ const sqlite3 = require('sqlite3');
 const {
     getMainWin, getStatus, updateStatus, getSignedDownload, getGameDisplayName,
     mapConcurrent, calculateDirectorySize, walkDirectory, readJsonFile, writeJsonFile,
-    ensureWritable, getNewestBackup, fsOriginalCopyFolder, run7za,
+    ensureWritable, getNewestBackup, fsOriginalCopyFolder,
+    archiveBackup, getDevice, pruneBackups,
     findGameInstallPath, osKeyMap, getSettings, saveSettings
 } = require('./global');
+const cloudSync = require('./cloudSync');
 const { getGameData, getAllAccountIds, resolvePlaceholder } = require('./gameData');
 const { registryKeyExists, getRegistryChildNames, getRegistryExportSize } = require('./registry');
 const { downloadFile, fileMd5 } = require('./download');
@@ -171,11 +173,11 @@ async function updateDatabase() {
 // Game data
 // ======================================================================
 // Helper: parse common fields on a DB row
-function parseDbRow(row) {
+async function parseDbRow(row) {
     row.wiki_page_id = row.wiki_page_id.toString();
     row.platform = JSON.parse(row.platform);
     row.save_location = JSON.parse(row.save_location);
-    row.latest_backup = getNewestBackup(row.wiki_page_id);
+    row.latest_backup = await getNewestBackup(row.wiki_page_id);
 }
 
 // Helper: set install_path from the game install directories, returns true if found
@@ -196,7 +198,7 @@ async function processAndPushGame(row, games) {
 async function processRowsConcurrently(rows, games, errors, kind) {
     const resolved = await mapConcurrent(rows, async (row) => {
         try {
-            parseDbRow(row);
+            await parseDbRow(row);
             return await process_game(row);
         } catch (err) {
             console.error(`Error processing ${kind} game ${getGameDisplayName(row)}: ${err.stack}`);
@@ -225,7 +227,7 @@ async function getGameDataFromDB(ignoreUninstalled = false, wikiId = null) {
 
             if (rows && rows.length > 0) {
                 const row = rows[0];
-                parseDbRow(row);
+                await parseDbRow(row);
                 const isInstalled = findInstallPath(row);
 
                 if (!isInstalled) {
@@ -337,7 +339,7 @@ async function getAllGameDataFromDB() {
             const scanned = await mapConcurrent(rows, async (row) => {
                 let processed = null;
                 try {
-                    parseDbRow(row);
+                    await parseDbRow(row);
                     processed = await process_game(row);
 
                 } catch (err) {
@@ -428,7 +430,7 @@ async function processCustomEntries(customJsonPath, targetWikiId = null) {
         try {
             findInstallPath(customEntry);
             customEntry.platform = ['Custom'];
-            customEntry.latest_backup = getNewestBackup(customEntry.wiki_page_id);
+            customEntry.latest_backup = await getNewestBackup(customEntry.wiki_page_id);
             for (const plat in customEntry.save_location) {
                 customEntry.save_location[plat] = customEntry.save_location[plat].map(entry => entry.template);
             }
@@ -797,50 +799,23 @@ async function fillRegistryPathUid(templatedPath, basePath, placeholderMappings)
 // ======================================================================
 // Backing up
 // ======================================================================
-const ARCHIVE_NAME = 'backup.zip';
-
-// Packs the path folders into one archive; on failure the backup stays as plain folders
-async function archiveBackup(instancePath, backupConfig) {
-    const archivePath = path.join(instancePath, ARCHIVE_NAME);
-    const folders = backupConfig.backup_paths.map(backupPath => backupPath.folder_name);
-    const retry = { force: true, maxRetries: 5, retryDelay: 100 };
-
-    try {
-        // Recorded so a restore can compare against the local save without unpacking
-        const modified = await Promise.all(folders.map(async folder =>
-            (await walkDirectory(path.join(instancePath, folder))).modifiedMs));
-
-        // A backup made in the same minute shares this folder
-        await fsOriginal.promises.rm(archivePath, retry);
-        // -mcu=on stores file names as UTF-8, so they survive a PC with another code page
-        await run7za(['a', '-tzip', '-mcu=on', '-mx=1', ARCHIVE_NAME, ...folders], instancePath);
-
-        backupConfig.backup_paths.forEach((backupPath, index) => { backupPath.modified = modified[index]; });
-        backupConfig.archive = ARCHIVE_NAME;
-
-    } catch (error) {
-        console.error(`Could not archive backup at ${instancePath}: ${error.message}`);
-        await fsOriginal.promises.rm(archivePath, retry).catch(() => { });
-        return;
-    }
-
-    for (const folder of folders) {
-        await fsOriginal.promises.rm(path.join(instancePath, folder), { ...retry, recursive: true })
-            .catch(error => console.error(`Could not remove ${folder} at ${instancePath}: ${error.message}`));
-    }
-}
-
-async function backupGame(gameObj) {
+// sidelined marks a copy kept before a restore replaces the save: history, not the current save
+async function backupGame(gameObj, { sidelined = false } = {}) {
     const gameBackupPath = path.join(getSettings().backupPath, gameObj.wiki_page_id.toString());
+    const device = getDevice();
 
-    // Create a new backup instance folder based on the current date and time
-    const backupInstanceFolder = moment().format('YYYY-MM-DD_HH-mm');
+    // Named by the minute, plus a device tag so two devices never share a folder
+    const backupInstanceFolder = moment().format('YYYY-MM-DD_HH-mm') + (device ? `_${device.id.slice(0, 4)}` : '');
     const backupInstancePath = path.join(gameBackupPath, backupInstanceFolder);
 
     try {
         const backupConfig = {
             title: gameObj.title,
             zh_CN: gameObj.zh_CN || null,
+            device,
+            created: new Date().toISOString(),
+            lineage: cloudSync.nextLineage(gameObj.wiki_page_id),
+            ...(sidelined && { sidelined: true }),
             backup_paths: []
         };
 
@@ -889,7 +864,8 @@ async function backupGame(gameObj) {
             }
         }
 
-        if (getSettings().archiveBackups && backupConfig.backup_paths.length > 0) {
+        // Synced backups are always archives
+        if ((getSettings().archiveBackups || getSettings().cloudConnector) && backupConfig.backup_paths.length > 0) {
             await archiveBackup(backupInstancePath, backupConfig);
         }
 
@@ -899,30 +875,8 @@ async function backupGame(gameObj) {
         const configFilePath = path.join(backupInstancePath, 'backup_info.json');
         await writeJsonFile(configFilePath, backupConfig);
 
-        // Separate permanent and non-permanent backups
-        const nonPermanentBackups = [];
-        for (const backup of (fsOriginal.readdirSync(gameBackupPath)).sort((a, b) => a.localeCompare(b))) {
-            const backupConfigPath = path.join(gameBackupPath, backup, 'backup_info.json');
-            if (fsOriginal.existsSync(backupConfigPath)) {
-                const backupConfig = await readJsonFile(backupConfigPath);
-                if (!backupConfig.is_permanent) {
-                    nonPermanentBackups.push(backup);
-                }
-            } else {
-                // If no config file exists, treat as non-permanent
-                nonPermanentBackups.push(backup);
-            }
-        }
-
-        // If there are more non-permanent backups than allowed, delete the oldest ones
-        const maxBackups = getSettings().maxBackups;
-        if (nonPermanentBackups.length > maxBackups) {
-            const backupsToDelete = nonPermanentBackups.slice(0, nonPermanentBackups.length - maxBackups);
-            for (const backup of backupsToDelete) {
-                const backupToDeletePath = path.join(gameBackupPath, backup);
-                await fsOriginal.promises.rm(backupToDeletePath, { recursive: true, force: true });
-            }
-        }
+        await pruneBackups(gameBackupPath);
+        cloudSync.backupMade(gameObj.wiki_page_id, backupInstanceFolder, backupConfig);
 
     } catch (error) {
         console.error(`Error during backup for game ${getGameDisplayName(gameObj)}: ${error.stack}`);

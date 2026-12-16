@@ -21,7 +21,6 @@ const {
 const { edgeRoutes, edgeRegion } = require('./download');
 
 let win;
-let settingsWin;
 let aboutWin;
 let tray = null;
 let isQuitting = false;
@@ -58,41 +57,7 @@ const initializeMenu = () => {
                 {
                     label: i18next.t("settings.title"),
                     click() {
-                        let settings_window_size = [650, 700];
-                        // Check if settingsWin is already open
-                        if (!settingsWin || settingsWin.isDestroyed()) {
-                            settingsWin = new BrowserWindow({
-                                width: settings_window_size[0],
-                                height: settings_window_size[1],
-                                minWidth: settings_window_size[0],
-                                minHeight: settings_window_size[1],
-                                icon: path.join(__dirname, "../assets/setting.ico"),
-                                parent: win,
-                                modal: true,
-                                webPreferences: {
-                                    preload: path.join(__dirname, "../preload/preload.js"),
-                                    sandbox: false,
-                                },
-                            });
-
-                            if (!app.isPackaged) {
-                                settingsWin.webContents.openDevTools({ mode: "detach" });
-                            }
-                            settingsWin.setMenuBarVisibility(false);
-                            settingsWin.loadFile(path.join(__dirname, "../renderer/settings.html"));
-
-                            settingsWin.on("closed", () => {
-                                settingsWin = null;
-                            });
-                        } else {
-                            settingsWin.focus();
-                        }
-                    },
-                },
-                {
-                    label: i18next.t("main.view_account_ids"),
-                    click() {
-                        win.webContents.send("view_account_ids");
+                        win.webContents.send("open-settings-modal");
                     },
                 },
                 {
@@ -591,13 +556,21 @@ async function ensureWritable(pathToCheck) {
     }
 }
 
-function getNewestBackup(wiki_page_id) {
+// A backup's time is the UTC moment it recorded when made. Its folder name is only an id: it shows
+// the local time of the device that made it. Backups older than the recorded time fall back to it.
+function backupTime(folderName, backupConfig) {
+    return Date.parse(backupConfig?.created) || moment(folderName, 'YYYY-MM-DD_HH-mm').valueOf() || 0;
+}
+
+const formatBackupTime = (time) => moment(time).format('YYYY/MM/DD HH:mm');
+
+async function getNewestBackup(wiki_page_id) {
     const backupDir = path.join(settings.backupPath, wiki_page_id.toString());
 
     // One readdir answers both "does it exist" and "what type is each entry"
     let backups = [];
     try {
-        backups = fsOriginal.readdirSync(backupDir, { withFileTypes: true })
+        backups = (await fsOriginal.promises.readdir(backupDir, { withFileTypes: true }))
             .filter(dirent => dirent.isDirectory())
             .map(dirent => dirent.name);
     } catch {
@@ -608,11 +581,9 @@ function getNewestBackup(wiki_page_id) {
         return i18next.t('main.no_backups');
     }
 
-    const latestBackup = backups.sort((a, b) => {
-        return b.localeCompare(a);
-    })[0];
-
-    return moment(latestBackup, 'YYYY-MM-DD_HH-mm').format('YYYY/MM/DD HH:mm');
+    const times = await Promise.all(backups.map(async backup =>
+        backupTime(backup, await readJsonFile(path.join(backupDir, backup, 'backup_info.json')).catch(() => null))));
+    return formatBackupTime(Math.max(...times));
 }
 
 const sevenZipPath = () => sevenBin.path7za.replace('app.asar', 'app.asar.unpacked');
@@ -628,6 +599,61 @@ async function run7za(args, cwd) {
             os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
         } catch { }
     });
+}
+
+const ARCHIVE_NAME = 'backup.zip';
+
+// Packs the path folders into one archive; on failure the backup stays as plain folders
+async function archiveBackup(instancePath, backupConfig) {
+    const archivePath = path.join(instancePath, ARCHIVE_NAME);
+    const folders = backupConfig.backup_paths.map(backupPath => backupPath.folder_name);
+    const retry = { force: true, maxRetries: 5, retryDelay: 100 };
+
+    try {
+        // Recorded so a restore can compare against the local save without unpacking
+        const modified = await Promise.all(folders.map(async folder =>
+            (await walkDirectory(path.join(instancePath, folder))).modifiedMs));
+
+        // A backup made in the same minute shares this folder
+        await fsOriginal.promises.rm(archivePath, retry);
+        // -mcu=on stores file names as UTF-8, so they survive a PC with another code page
+        await run7za(['a', '-tzip', '-mcu=on', '-mx=1', ARCHIVE_NAME, ...folders], instancePath);
+
+        backupConfig.backup_paths.forEach((backupPath, index) => { backupPath.modified = modified[index]; });
+        backupConfig.archive = ARCHIVE_NAME;
+
+    } catch (error) {
+        console.error(`Could not archive backup at ${instancePath}: ${error.message}`);
+        await fsOriginal.promises.rm(archivePath, retry).catch(() => { });
+        return;
+    }
+
+    for (const folder of folders) {
+        await fsOriginal.promises.rm(path.join(instancePath, folder), { ...retry, recursive: true })
+            .catch(error => console.error(`Could not remove ${folder} at ${instancePath}: ${error.message}`));
+    }
+}
+
+// Stamped on every backup, so backups from several devices can share one folder
+function getDevice() {
+    return settings.deviceId ? { id: settings.deviceId, name: settings.deviceName || os.hostname() } : null;
+}
+
+// Removes the oldest non-permanent backups of a game beyond the limit
+async function pruneBackups(gameBackupPath) {
+    const nonPermanentBackups = [];
+    for (const backup of fsOriginal.readdirSync(gameBackupPath)) {
+        // A missing or unreadable config counts as non-permanent
+        const backupConfig = await readJsonFile(path.join(gameBackupPath, backup, 'backup_info.json')).catch(() => null);
+        if (!backupConfig?.is_permanent) {
+            nonPermanentBackups.push({ backup, time: backupTime(backup, backupConfig) });
+        }
+    }
+
+    nonPermanentBackups.sort((a, b) => a.time - b.time || a.backup.localeCompare(b.backup));
+    for (const { backup } of nonPermanentBackups.slice(0, Math.max(0, nonPermanentBackups.length - settings.maxBackups))) {
+        await fsOriginal.promises.rm(path.join(gameBackupPath, backup), { recursive: true, force: true });
+    }
 }
 
 // Async: a sync copy holds the event loop for its whole duration, freezing the window
@@ -698,19 +724,18 @@ async function exportBackups(count, exportPath, wikiIds = null) {
                 const permanentBackups = [];
                 const nonPermanentBackups = [];
                 for (const backup of backups) {
-                    const infoPath = path.join(gameFolderPath, backup, 'backup_info.json');
-                    if (fsOriginal.existsSync(infoPath)) {
-                        const info = await readJsonFile(infoPath);
-                        if (info.is_permanent) {
-                            permanentBackups.push(backup);
-                            continue;
-                        }
+                    const info = await readJsonFile(path.join(gameFolderPath, backup, 'backup_info.json')).catch(() => null);
+                    if (info?.is_permanent) {
+                        permanentBackups.push(backup);
+                    } else {
+                        nonPermanentBackups.push({ backup, time: backupTime(backup, info) });
                     }
-                    nonPermanentBackups.push(backup);
                 }
 
-                nonPermanentBackups.sort((a, b) => b.localeCompare(a));
-                const selected = nonPermanentBackups.slice(0, count);
+                const selected = nonPermanentBackups
+                    .sort((a, b) => b.time - a.time || b.backup.localeCompare(a.backup))
+                    .slice(0, count)
+                    .map(({ backup }) => backup);
 
                 for (const backupFolder of [...permanentBackups, ...selected]) {
                     itemsToArchive.push(path.join(gameId, backupFolder));
@@ -1127,6 +1152,12 @@ const loadSettings = () => {
         exportPath: "",
         maxBackups: 5,
         archiveBackups: false,
+        deviceName: '',
+        cloudConnector: null,
+        cloudAccount: '',
+        cloudFolderPath: '',
+        cloudBackupsPerGame: 2,
+        cloudExcludedGames: [],
         launchAtStartup: false,
         minimizeToTrayOnClose: false,
         autoAppUpdate: true,
@@ -1189,7 +1220,7 @@ async function saveSettings(keyOrUpdates, value) {
         }
 
         if (
-            changedKeys.some((key) => key === 'gameInstalls' || key === 'saveUninstalledGames')
+            changedKeys.some((key) => ['gameInstalls', 'saveUninstalledGames', 'backupAllAccounts'].includes(key))
             && win && !win.isDestroyed()
         ) {
             win.webContents.send('update-backup-table');
@@ -1312,6 +1343,12 @@ module.exports = {
     getNewestBackup,
     fsOriginalCopyFolder,
     run7za,
+    ARCHIVE_NAME,
+    archiveBackup,
+    getDevice,
+    backupTime,
+    formatBackupTime,
+    pruneBackups,
     exportBackups,
     importBackups,
     browseLocalSave,

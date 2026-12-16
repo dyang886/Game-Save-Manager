@@ -1,5 +1,5 @@
 import { showAlert, showInfoModal, updateProgress, operationStartCheck } from './utility.js';
-import { spinner, queueFullTableUpdate, createRestoreTableRow, addOrUpdateTableRow, formatSize, updateSelectedCountAndSize, setupSelectAllCheckbox, getSelectedWikiIds, setIcon, sortTable, rowTime } from './commonTabs.js';
+import { spinner, queueFullTableUpdate, createRestoreTableRow, addOrUpdateTableRow, formatSize, updateSelectedCountAndSize, setupSelectAllCheckbox, getSelectedWikiIds, setIcon, sortTable, rowTime, refreshCloudIcons } from './commonTabs.js';
 
 const restoreTableDataMap = new Map();
 window.restoreTableDataMap = restoreTableDataMap;
@@ -103,6 +103,7 @@ async function populateRestoreTable(data) {
 
     appendRowsToTable(pinnedGames, true);
     appendRowsToTable(otherGames, false);
+    refreshCloudIcons();
 
     setupSelectAllCheckbox('restore', selectAllCheckbox);
     await sortTable('restore', { immediate: true });

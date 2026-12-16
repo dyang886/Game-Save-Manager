@@ -13,7 +13,6 @@ module.exports = {
     devtool: isProduction ? false : 'source-map',
     entry: {
         index: './src/renderer/index.entry.js',
-        settings: './src/renderer/settings.entry.js',
         about: './src/renderer/about.entry.js',
         menu: './src/renderer/menu.entry.js',
     },
@@ -48,11 +47,6 @@ module.exports = {
             template: './src/renderer/index.html',  // Path to the source HTML
             filename: 'index.html',                 // Name of the output HTML in 'dist/out/renderer/'
             chunks: ['index'],                      // IMPORTANT: Inject only the 'index' JavaScript bundle
-        }),
-        new HtmlWebpackPlugin({
-            template: './src/renderer/settings.html',
-            filename: 'settings.html',
-            chunks: ['settings'],
         }),
         new HtmlWebpackPlugin({
             template: './src/renderer/about.html',

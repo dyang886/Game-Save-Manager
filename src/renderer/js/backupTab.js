@@ -1,5 +1,5 @@
 import { showAlert, showInfoModal, updateProgress, operationStartCheck } from './utility.js';
-import { spinner, queueFullTableUpdate, createBackupTableRow, addOrUpdateTableRow, getPlatformIcon, formatSize, updateSelectedCountAndSize, setupSelectAllCheckbox, getSelectedWikiIds, setIcon, platformOrder, sortTable, rowTime } from './commonTabs.js';
+import { spinner, queueFullTableUpdate, createBackupTableRow, addOrUpdateTableRow, getPlatformIcon, formatSize, updateSelectedCountAndSize, setupSelectAllCheckbox, getSelectedWikiIds, setIcon, platformOrder, sortTable, rowTime, refreshCloudIcons } from './commonTabs.js';
 
 const backupTableDataMap = new Map();
 window.backupTableDataMap = backupTableDataMap;
@@ -133,6 +133,7 @@ async function populateBackupTable(data, iconMap) {
 
     appendRowsToTable(pinnedGames, true);
     appendRowsToTable(otherGames, false);
+    refreshCloudIcons();
 
     setupSelectAllCheckbox('backup', selectAllCheckbox);
     await sortTable('backup', { immediate: true });

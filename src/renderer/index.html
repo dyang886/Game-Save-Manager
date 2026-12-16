@@ -268,6 +268,349 @@
         </div>
     </div>
 
+    <div id="modal-cloud-offers" tabindex="-1" aria-hidden="true"
+        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        <div class="relative p-4 w-full max-w-2xl max-h-full">
+            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
+                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
+                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white" data-i18n="cloud.offers_title">
+                        <i class="fa-solid fa-cloud-arrow-down mr-2"></i>
+                        <span class="text-content">Saves From Other Devices</span>
+                    </h3>
+                    <button type="button" id="modal-cloud-offers-close"
+                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        <svg class="w-3 h-3" aria-hidden="true" fill="none" viewBox="0 0 14 14">
+                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6" />
+                        </svg>
+                        <span class="sr-only">Close modal</span>
+                    </button>
+                </div>
+
+                <div
+                    class="max-h-[calc(100vh-250px)] p-4 md:p-5 overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                    <div id="modal-cloud-offers-content" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-settings" tabindex="-1" aria-hidden="true"
+        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        <div class="relative p-4 w-full max-w-4xl max-h-full">
+            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
+                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
+                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white" data-i18n="settings.title">
+                        <i class="fa-solid fa-gear mr-2"></i>
+                        <span class="text-content">Settings</span>
+                    </h3>
+                    <button type="button" id="modal-settings-close"
+                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        <svg class="w-3 h-3" aria-hidden="true" fill="none" viewBox="0 0 14 14">
+                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6" />
+                        </svg>
+                        <span class="sr-only">Close modal</span>
+                    </button>
+                </div>
+
+                <div class="flex h-[calc(100vh-270px)]">
+                    <!-- Sections -->
+                    <div id="settings-nav" class="w-56 shrink-0 p-3 space-y-1 border-e border-gray-200 dark:border-gray-600">
+                        <button type="button" data-settings-section="general" data-i18n="settings.section_general"
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            <i class="fa-solid fa-sliders w-5 text-center"></i>
+                            <span class="text-content">General</span>
+                        </button>
+                        <button type="button" data-settings-section="backups" data-i18n="settings.section_backups"
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            <i class="fa-solid fa-box-archive w-5 text-center"></i>
+                            <span class="text-content">Backups</span>
+                        </button>
+                        <button type="button" data-settings-section="game-locations" data-i18n="settings.installLocs"
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            <i class="fa-solid fa-folder-open w-5 text-center"></i>
+                            <span class="text-content">Game Install Locations</span>
+                        </button>
+                        <button type="button" data-settings-section="accounts" data-i18n="settings.section_accounts"
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            <i class="fa-solid fa-users w-5 text-center"></i>
+                            <span class="text-content">Accounts</span>
+                        </button>
+                        <button type="button" data-settings-section="cloud" data-i18n="cloud.section"
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            <i class="fa-solid fa-cloud w-5 text-center"></i>
+                            <span class="text-content">Cloud Sync</span>
+                        </button>
+                    </div>
+
+                    <div
+                        class="grow min-w-0 p-5 overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                        <!-- General -->
+                        <div data-settings-panel="general">
+                            <label for="settings-theme" data-i18n="settings.theme"
+                                class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                <span class="text-content select-none">Theme</span>
+                            </label>
+                            <select id="settings-theme"
+                                class="select-none mb-4 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white">
+                                <option class="text-content" data-i18n="settings.dark" value="dark">Dark</option>
+                                <option class="text-content" data-i18n="settings.light" value="light">Light</option>
+                            </select>
+
+                            <label for="settings-language" data-i18n="settings.language"
+                                class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                <span class="text-content select-none">Language</span>
+                            </label>
+                            <select id="settings-language"
+                                class="select-none mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white">
+                                <option value="en_US">English (US)</option>
+                                <option value="zh_CN">简体中文</option>
+                                <option value="zh_TW">繁體中文</option>
+                                <option value="pt_BR">Português (Brasil)</option>
+                            </select>
+
+                            <div class="flex items-center mb-4" data-i18n="settings.launch_at_startup">
+                                <input id="settings-launch-at-startup" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <label for="settings-launch-at-startup" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Launch at startup</label>
+                            </div>
+
+                            <div class="flex items-center mb-4" data-i18n="settings.minimize_to_tray_on_close">
+                                <input id="settings-minimize-to-tray-on-close" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <label for="settings-minimize-to-tray-on-close" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Minimize to system tray on close</label>
+                            </div>
+
+                            <div class="flex items-center mb-4" data-i18n="settings.auto_app_update">
+                                <input id="settings-auto-app-update" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <label for="settings-auto-app-update" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Check software update automatically</label>
+                            </div>
+
+                            <div class="flex items-center" data-i18n="settings.auto_db_update">
+                                <input id="settings-auto-db-update" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <label for="settings-auto-db-update" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Update database automatically</label>
+                            </div>
+                        </div>
+
+                        <!-- Backups -->
+                        <div data-settings-panel="backups" class="hidden">
+                            <label for="settings-backup-path" data-i18n="settings.backupPath"
+                                class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                <span class="text-content select-none">Backup Save Path</span>
+                            </label>
+                            <div class="flex mb-4">
+                                <input type="text" id="settings-backup-path" readonly
+                                    class="grow min-w-0 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-l-lg p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                <button type="button" id="settings-select-backup-path"
+                                    class="text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-r-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                    <i class="fa-solid fa-ellipsis"></i>
+                                </button>
+                            </div>
+
+                            <label for="settings-max-backups" data-i18n="settings.maxBackups"
+                                class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                <span class="text-content select-none">Maximum Backups Per Game</span>
+                            </label>
+                            <input type="number" id="settings-max-backups"
+                                class="mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:outline-hidden block w-full p-2.5 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
+                                min="1" max="1000" />
+
+                            <div class="flex items-center mb-4" data-i18n="settings.archive_backups">
+                                <input id="settings-archive-backups" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <label for="settings-archive-backups" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Back up as zip</label>
+                                <span id="settings-archive-backups-hint" data-i18n="cloud.zip_required" class="hidden ms-3 text-sm text-gray-500 dark:text-gray-400">
+                                    <span class="text-content select-none">Always on while cloud sync is connected</span>
+                                </span>
+                            </div>
+
+                            <div class="flex items-center" data-i18n="settings.save_uninstalled_games">
+                                <input id="settings-save-uninstalled-games" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <label for="settings-save-uninstalled-games" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Save and display uninstalled games after full database scan</label>
+                            </div>
+                        </div>
+
+                        <!-- Game install locations -->
+                        <div data-settings-panel="game-locations" class="hidden">
+                            <button type="button" id="settings-auto-detect-paths" data-i18n="settings.autoDetect"
+                                class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 mb-4 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>
+                                <span class="text-content">Auto Detect</span>
+                            </button>
+
+                            <div id="settings-game-paths"></div>
+
+                            <button type="button" id="settings-add-path" data-i18n="settings.addPath"
+                                class="select-none text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 mt-2 dark:bg-green-500 dark:hover:bg-green-600">
+                                <i class="fa-solid fa-plus mr-1"></i>
+                                <span class="text-content">Add Another Path</span>
+                            </button>
+                        </div>
+
+                        <!-- Accounts -->
+                        <div data-settings-panel="accounts" class="hidden">
+                            <div data-i18n="alert.detected_accounts" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                <span class="text-content select-none">Detected Accounts</span>
+                            </div>
+                            <div id="settings-accounts" class="mb-5 p-4 rounded-lg space-y-2 bg-gray-50 dark:bg-gray-600"></div>
+
+                            <div data-i18n="alert.backup_scope" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                <span class="text-content select-none">Backup Scope</span>
+                            </div>
+                            <div class="flex flex-col gap-2 mt-2 mb-5">
+                                <label class="flex items-center cursor-pointer">
+                                    <input id="settings-backup-scope-current" type="radio" name="settings-backup-scope" class="w-4 h-4 text-blue-600 dark:text-blue-500 bg-gray-100 dark:bg-gray-700 dark:border-gray-600">
+                                    <span data-i18n="alert.current_account_only" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">
+                                        <span class="text-content select-none">Current Account Only</span>
+                                    </span>
+                                </label>
+                                <label class="flex items-center cursor-pointer">
+                                    <input id="settings-backup-scope-all" type="radio" name="settings-backup-scope" class="w-4 h-4 text-blue-600 dark:text-blue-500 bg-gray-100 dark:bg-gray-700 dark:border-gray-600">
+                                    <span data-i18n="alert.all_accounts" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">
+                                        <span class="text-content select-none">All Accounts</span>
+                                    </span>
+                                </label>
+                            </div>
+
+                            <div class="p-3 rounded-lg border bg-blue-50 border-blue-200 dark:bg-blue-900 dark:border-blue-800">
+                                <p class="text-sm text-blue-800 dark:text-blue-200">
+                                    <strong data-i18n="alert.note" class="text-content">Note: </strong><span data-i18n="alert.account_backup_note" class="text-content"></span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Cloud sync -->
+                        <div data-settings-panel="cloud" class="hidden">
+                            <div id="settings-cloud-setup">
+                                <label for="settings-cloud-storage" data-i18n="cloud.storage" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                    <span class="text-content select-none">Storage</span>
+                                </label>
+                                <select id="settings-cloud-storage"
+                                    class="select-none mb-4 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white">
+                                    <option value="googleDrive">Google Drive</option>
+                                    <option class="text-content" data-i18n="cloud.storage_folder" value="folder">Folder</option>
+                                </select>
+
+                                <div data-cloud-storage="googleDrive" class="hidden">
+                                    <p data-i18n="cloud.google_hint" class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+                                        <span class="text-content select-none">Backups go to a "Game Save Manager" folder in your Drive, and you can choose where it sits after signing in. The app can only see the files it creates there.</span>
+                                    </p>
+                                    <button type="button" id="settings-cloud-google-sign-in" data-i18n="cloud.google_sign_in"
+                                        class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 mb-5 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                        <i class="fa-brands fa-google mr-1"></i>
+                                        <span class="text-content">Sign in with Google</span>
+                                    </button>
+                                    <div id="settings-cloud-google-waiting" class="hidden items-center gap-3 mb-5 text-sm text-gray-600 dark:text-gray-300">
+                                        <i class="fa-solid fa-arrows-rotate fa-spin"></i>
+                                        <span data-i18n="cloud.google_waiting"><span class="text-content select-none">Finish signing in in your browser...</span></span>
+                                        <button type="button" id="settings-cloud-google-cancel" data-i18n="cloud.cancel"
+                                            class="select-none font-medium rounded-lg text-sm px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600">
+                                            <span class="text-content">Cancel</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div data-cloud-storage="folder" class="hidden">
+                                <label for="settings-cloud-folder" data-i18n="cloud.folder" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                    <span class="text-content select-none">Sync Folder</span>
+                                </label>
+                                <div class="flex mb-2">
+                                    <input type="text" id="settings-cloud-folder" readonly class="grow min-w-0 rounded-l-lg bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                    <button type="button" id="settings-cloud-select-folder"
+                                        class="text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-r-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                        <i class="fa-solid fa-ellipsis"></i>
+                                    </button>
+                                </div>
+                                <p data-i18n="cloud.folder_hint" class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+                                    <span class="text-content select-none">Pick a folder every device can reach, such as one kept in sync by OneDrive, Dropbox or Google Drive, or a network share.</span>
+                                </p>
+                                <button type="button" id="settings-cloud-connect" data-i18n="cloud.connect"
+                                    class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 mb-5 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                    <i class="fa-solid fa-link mr-1"></i>
+                                    <span class="text-content">Connect</span>
+                                </button>
+                                </div>
+                            </div>
+
+                            <div id="settings-cloud-connected" class="hidden mb-5 p-4 rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-600 dark:bg-gray-800">
+                                <div class="flex items-start gap-3">
+                                    <i class="fa-solid fa-cloud mt-1 text-blue-600 dark:text-blue-400"></i>
+                                    <div class="grow min-w-0">
+                                        <div id="settings-cloud-target" class="text-sm font-medium text-gray-900 dark:text-white break-all"></div>
+                                        <button type="button" id="settings-cloud-open-folder"
+                                            class="hidden mt-1 text-sm text-start text-blue-600 hover:underline dark:text-blue-400 break-all">
+                                            <i class="fa-solid fa-folder-open mr-1"></i><span id="settings-cloud-location"></span>
+                                        </button>
+                                        <div id="settings-cloud-status" class="mt-1 text-sm text-gray-500 dark:text-gray-400 break-all"></div>
+                                    </div>
+                                </div>
+                                <div id="settings-cloud-destination" class="hidden flex-wrap items-center gap-2 mt-4">
+                                    <span data-i18n="cloud.folder_destination" class="me-1 text-sm text-gray-600 dark:text-gray-300"><span class="text-content select-none">Move the backups folder to:</span></span>
+                                    <button type="button" id="settings-cloud-folder-top" data-i18n="cloud.folder_top" class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                        <span class="text-content">Top of My Drive</span>
+                                    </button>
+                                    <button type="button" id="settings-cloud-folder-pick" data-i18n="cloud.folder_pick" class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                        <span class="text-content">Choose a Folder</span>
+                                    </button>
+                                    <!-- TRIAL: Google's picker for websites, to compare with the one above -->
+                                    <button type="button" id="settings-cloud-folder-web" class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">Website Picker (trial)</button>
+                                    <button type="button" id="settings-cloud-destination-cancel" data-i18n="cloud.cancel" class="select-none font-medium rounded-lg text-sm px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600">
+                                        <span class="text-content">Cancel</span>
+                                    </button>
+                                </div>
+                                <div id="settings-cloud-choosing" class="hidden items-center gap-3 mt-4 text-sm text-gray-600 dark:text-gray-300">
+                                    <i class="fa-solid fa-arrows-rotate fa-spin"></i>
+                                    <span data-i18n="cloud.choose_folder_waiting"><span class="text-content select-none">In your browser, click a folder once, then Insert...</span></span>
+                                    <button type="button" id="settings-cloud-choose-cancel" data-i18n="cloud.cancel"
+                                        class="select-none font-medium rounded-lg text-sm px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600">
+                                        <span class="text-content">Cancel</span>
+                                    </button>
+                                </div>
+                                <div id="settings-cloud-actions" class="flex flex-wrap gap-2 mt-4">
+                                    <button type="button" id="settings-cloud-sync-now" data-i18n="cloud.sync_now"
+                                        class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                        <i class="fa-solid fa-arrows-rotate mr-1"></i>
+                                        <span class="text-content">Sync Now</span>
+                                    </button>
+                                    <button type="button" id="settings-cloud-change-folder" data-i18n="cloud.change_folder"
+                                        class="hidden select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                        <i class="fa-solid fa-folder-tree mr-1"></i>
+                                        <span class="text-content">Change Folder</span>
+                                    </button>
+                                    <button type="button" id="settings-cloud-disconnect" data-i18n="cloud.disconnect"
+                                        class="select-none text-white bg-gray-500 hover:bg-gray-600 font-medium rounded-lg text-sm px-4 py-2 dark:bg-gray-500 dark:hover:bg-gray-600">
+                                        <i class="fa-solid fa-link-slash mr-1"></i>
+                                        <span class="text-content">Disconnect</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <label for="settings-device-name" data-i18n="cloud.device_name" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                <span class="text-content select-none">This Device's Name</span>
+                            </label>
+                            <input type="text" id="settings-device-name" maxlength="40" class="mb-4 rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+
+                            <label for="settings-cloud-backups-per-game" data-i18n="cloud.backups_per_game" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                <span class="text-content select-none">Backups Per Game Kept in the Cloud</span>
+                            </label>
+                            <input type="number" id="settings-cloud-backups-per-game" class="mb-2 rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" min="1" max="1000" />
+                            <p data-i18n="cloud.backups_per_game_hint" class="text-sm text-gray-500 dark:text-gray-400">
+                                <span class="text-content select-none">Permanent backups are always kept.</span>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    class="flex items-center justify-end p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
+                    <button type="button" id="settings-save" data-i18n="settings.save_settings"
+                        class="select-none text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700">
+                        <i class="fas fa-save mr-1"></i>
+                        <span class="text-content">Save Settings</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Tab selections -->
     <div class="mb-4 border-b border-gray-200 dark:border-gray-700 flex flex-row">
         <ul class="flex flex-wrap -mb-px text-sm font-medium text-center" id="main-tab"
@@ -300,6 +643,19 @@
                 </button>
             </li>
         </ul>
+
+        <!-- Cloud sync -->
+        <div class="ms-auto flex items-center gap-2">
+            <button type="button" id="cloud-offers-button"
+                class="hidden select-none items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium text-yellow-800 bg-yellow-100 hover:bg-yellow-200 dark:text-yellow-300 dark:bg-gray-800 dark:hover:bg-gray-700">
+                <i class="fa-solid fa-cloud-arrow-down"></i>
+                <span id="cloud-offers-count"></span>
+            </button>
+            <button type="button" id="cloud-status-button"
+                class="hidden select-none items-center justify-center w-9 h-9 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800">
+                <i id="cloud-status-icon" class="fa-solid fa-cloud"></i>
+            </button>
+        </div>
     </div>
 
     <div id="default-tab-content">
@@ -439,6 +795,14 @@
                         class="select-none whitespace-nowrap text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 me-2 dark:bg-blue-600 dark:hover:bg-blue-700">
                         <i id="backup-icon" class="fa-solid fa-arrow-right-long mr-1"></i>
                         <span id="backup-text" class="text-content">Backup Selected Games</span>
+                    </button>
+
+                    <button id="backup-selection-menu" type="button" disabled
+                        class="selection-menu-button select-none inline-flex items-center justify-center me-2 px-3 py-2.5 rounded-lg text-gray-900 bg-gray-200 hover:bg-gray-300 dark:text-white dark:bg-gray-700 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <svg class="w-5 h-5" aria-hidden="true" fill="currentColor" viewBox="0 0 16 3">
+                            <path
+                                d="M2 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6.041 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM14 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z" />
+                        </svg>
                     </button>
 
                     <button id="update-database" type="button" data-i18n="main.update_database"
@@ -586,6 +950,14 @@
                         class="select-none whitespace-nowrap text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 me-2 dark:bg-blue-600 dark:hover:bg-blue-700">
                         <i id="restore-icon" class="fa-solid fa-arrow-right-long mr-1"></i>
                         <span id="restore-text" class="text-content">Restore Selected Games</span>
+                    </button>
+
+                    <button id="restore-selection-menu" type="button" disabled
+                        class="selection-menu-button select-none inline-flex items-center justify-center me-2 px-3 py-2.5 rounded-lg text-gray-900 bg-gray-200 hover:bg-gray-300 dark:text-white dark:bg-gray-700 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <svg class="w-5 h-5" aria-hidden="true" fill="currentColor" viewBox="0 0 16 3">
+                            <path
+                                d="M2 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6.041 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM14 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z" />
+                        </svg>
                     </button>
                 </div>
             </div>

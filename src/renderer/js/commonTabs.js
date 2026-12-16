@@ -1,4 +1,4 @@
-import { showAlert, updateTranslations } from './utility.js';
+import { showAlert, showInfoModal, updateTranslations } from './utility.js';
 import { checkAndWarnUnsavedChanges } from './customTab.js';
 import { showManageBackupsModal, showAutoBackupModal, showHiddenGamesModal, showAutoBackupSummary, refreshAutoBackupModalStatus } from './modalDisplay.js';
 
@@ -336,6 +336,7 @@ export function createBackupTableRow(gameTitle, platformIcons, backupSize, newes
             <span data-icon="pin" class="hidden"><i class="fa-solid fa-thumbtack text-red-500 mr-2"></i></span>
             <span data-icon="star" class="hidden"><i class="fa-solid fa-star text-yellow-500 mr-2"></i></span>
             <span data-icon="timer" class="hidden"><i class="fa-solid fa-clock-rotate-left text-green-500 mr-2"></i></span>
+            <span data-icon="cloud-off" class="hidden"><span class="relative inline-block mr-2 text-gray-400"><i class="fa-solid fa-cloud"></i><i class="fa-solid fa-slash absolute left-0 top-1/2 -translate-y-1/2"></i></span></span>
             ${gameTitle}
         </th>
         <td class="px-6 py-4 truncate">
@@ -375,6 +376,7 @@ export function createRestoreTableRow(gameTitle, backupCount, backupSize, newest
             <span data-icon="pin" class="hidden"><i class="fa-solid fa-thumbtack text-red-500 mr-2"></i></span>
             <span data-icon="star" class="hidden"><i class="fa-solid fa-star text-yellow-500 mr-2"></i></span>
             <span data-icon="timer" class="hidden"><i class="fa-solid fa-clock-rotate-left text-green-500 mr-2"></i></span>
+            <span data-icon="cloud-off" class="hidden"><span class="relative inline-block mr-2 text-gray-400"><i class="fa-solid fa-cloud"></i><i class="fa-solid fa-slash absolute left-0 top-1/2 -translate-y-1/2"></i></span></span>
             ${gameTitle}
         </th>
         <td class="px-6 py-4 truncate backup-count">
@@ -636,6 +638,7 @@ async function performAddOrUpdateTableRow(tabName, wikiId) {
         if (autoBackupState[wikiId.toString()]) {
             setIcon(row, 'timer', true);
         }
+        setIcon(row, 'cloud-off', cloudConnected && (settings.cloudExcludedGames || []).includes(wikiId.toString()));
 
         // Appended anywhere; sortTable() puts it in place.
         document.querySelector(`#${tabName} tbody`).appendChild(row);
@@ -685,36 +688,73 @@ export function removeTableRow(tabName, wikiId) {
 }
 
 // ======================================================================
-// Row menu
+// Row and selection menus
 // ======================================================================
-// Labels are translated here; the menu window owns no i18n of its own.
-async function buildRowMenuItems(wikiPageId, tabName) {
-    const settings = await window.api.invoke('get-settings');
-    const isPinned = settings && settings.pinnedGames.includes(wikiPageId.toString());
-    const isCustomGame = wikiPageId.includes('-');
+// What the open menu acts on: one row's game, or every checked game of a tab
+let menuTarget = { ids: [], tabName: 'backup' };
+let cloudConnected = false;
 
-    const items = [
-        isPinned
-            ? { action: 'unpin', icon: 'thumbtack-slash', i18n: 'main.unpin', id: wikiPageId }
-            : { action: 'pin-on-top', icon: 'thumbtack', i18n: 'main.pin_on_top', id: wikiPageId },
-        { action: 'manage-backups', icon: 'box-archive', i18n: 'main.manage_backups', id: wikiPageId },
-    ];
+const isCustomGame = (wikiId) => wikiId.includes('-');
+const rowOf = (tabName, wikiId) => document.querySelector(`#${tabName} tbody tr[data-wiki-id="${wikiId}"]`);
+
+// The cloud-off mark only means something while a cloud is connected
+window.addEventListener('gsm-cloud-state', (event) => {
+    const connected = Boolean(event.detail.connector);
+    if (connected !== cloudConnected) {
+        cloudConnected = connected;
+        refreshCloudIcons();
+    }
+});
+
+export async function refreshCloudIcons() {
+    const settings = await window.api.invoke('get-settings');
+    const excluded = new Set((settings && settings.cloudExcludedGames) || []);
+    document.querySelectorAll('#backup tbody tr, #restore tbody tr').forEach((row) => {
+        setIcon(row, 'cloud-off', cloudConnected && excluded.has(row.getAttribute('data-wiki-id')));
+    });
+}
+
+// Labels are translated here; the menu window owns no i18n of its own.
+// With several games, a state they do not all share gets both actions, and each applies to all of them.
+async function buildMenuItems(ids, tabName) {
+    const settings = await window.api.invoke('get-settings');
+    const single = ids.length === 1;
+    const countIn = (list) => ids.filter(id => (list || []).includes(id)).length;
+    const items = [];
+
+    const pinned = countIn(settings.pinnedGames);
+    if (pinned < ids.length) items.push({ action: 'pin-on-top', icon: 'thumbtack', i18n: 'main.pin_on_top' });
+    if (pinned > 0) items.push({ action: 'unpin', icon: 'thumbtack-slash', i18n: 'main.unpin' });
+
+    if (single) items.push({ action: 'manage-backups', icon: 'box-archive', i18n: 'main.manage_backups', id: ids[0] });
 
     // Auto backup targets a live save location, which the restore tab lacks.
     if (tabName !== 'restore') {
-        items.push({ action: 'auto-backup', icon: 'clock-rotate-left', i18n: 'main.auto_backup', id: wikiPageId });
+        items.push({ action: 'auto-backup', icon: 'clock-rotate-left', i18n: 'main.auto_backup' });
+        // One game starts and stops from its dialog; several get a way to stop without opening it
+        if (!single && countIn(Object.keys(await window.api.invoke('get-auto-backup-state'))) > 0) {
+            items.push({ action: 'stop-auto-backup', icon: 'circle-stop', i18n: 'main.auto_backup_stop' });
+        }
     }
 
-    items.push({
-        action: 'open-wiki',
-        icon: 'arrow-up-right-from-square',
-        i18n: 'main.view_wiki',
-        url: !isCustomGame ? `https://www.pcgamingwiki.com/wiki/index.php?curid=${wikiPageId}` : 'none',
-    });
+    if (cloudConnected) {
+        const excluded = countIn(settings.cloudExcludedGames);
+        if (excluded < ids.length) items.push({ action: 'cloud-exclude', icon: 'ban', i18n: 'cloud.exclude_game' });
+        if (excluded > 0) items.push({ action: 'cloud-include', icon: 'cloud', i18n: 'cloud.include_game' });
+    }
+
+    if (single) {
+        items.push({
+            action: 'open-wiki',
+            icon: 'arrow-up-right-from-square',
+            i18n: 'main.view_wiki',
+            url: !isCustomGame(ids[0]) ? `https://www.pcgamingwiki.com/wiki/index.php?curid=${ids[0]}` : 'none',
+        });
+    }
 
     // Hiding a custom entry would strand it: no list to bring it back from.
-    if (!isCustomGame) {
-        items.push({ action: 'hide', icon: 'eye-slash', i18n: 'main.hide', id: wikiPageId, danger: true });
+    if (ids.some(id => !isCustomGame(id))) {
+        items.push({ action: 'hide', icon: 'eye-slash', i18n: 'main.hide', danger: true });
     }
 
     return Promise.all(items.map(async (item) => ({
@@ -727,56 +767,50 @@ async function buildRowMenuItems(wikiPageId, tabName) {
     })));
 }
 
-async function openRowMenu(button) {
-    const wikiPageId = button.closest('tr').getAttribute('data-wiki-id');
+// A row's button acts on that row; the button beside the tab's action button acts on the checked rows
+async function openMenu(button) {
+    const row = button.closest('tr');
     const tabName = button.closest('#backup, #restore, #custom')?.id || 'backup';
+    const ids = row ? [row.getAttribute('data-wiki-id')] : getSelectedWikiIds(tabName);
+    if (ids.length === 0) return;
+
+    menuTarget = { ids, tabName };
     const rect = button.getBoundingClientRect();
 
     window.api.send('show-row-menu', {
-        items: await buildRowMenuItems(wikiPageId, tabName),
+        items: await buildMenuItems(ids, tabName),
         // Window-relative; main converts to screen coords and picks the direction.
         anchor: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
         theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
     });
 }
 
-async function handleRowMenuAction({ action, id, url }) {
+async function handleMenuAction({ action, id, url }) {
+    const { ids } = menuTarget;
+
     switch (action) {
         case 'pin-on-top':
-        case 'unpin': {
-            if (!id) return;
-            const settings = await window.api.invoke('get-settings');
-            if (!settings) return;
-
-            const pinnedGames = new Set(settings['pinnedGames']);
-            if (action === 'pin-on-top') {
-                pinnedGames.add(id);
-            } else {
-                pinnedGames.delete(id);
-            }
-
-            const saved = await window.api.invoke('save-settings', 'pinnedGames', Array.from(pinnedGames));
-            if (!saved) {
-                showAlert('warning', await window.i18n.translate('settings.save-settings-error'));
-                return;
-            }
-
-            if (action === 'pin-on-top') {
-                setGamePinned('backup', id, true);
-                setGamePinned('restore', id, true);
-            } else {
-                setGamePinned('backup', id, false);
-                setGamePinned('restore', id, false);
-            }
+        case 'unpin':
+            await setPinned(ids, action === 'pin-on-top');
             return;
-        }
 
         case 'manage-backups':
             if (id) showManageBackupsModal(id);
             return;
 
         case 'auto-backup':
-            if (id) showAutoBackupModal(id);
+            showAutoBackupModal(ids.length === 1 ? ids[0] : ids);
+            return;
+
+        case 'stop-auto-backup':
+            await stopAutoBackups(ids, true);
+            return;
+
+        case 'cloud-exclude':
+        case 'cloud-include':
+            if (await updateSavedList('cloudExcludedGames', ids, action === 'cloud-exclude')) {
+                await refreshCloudIcons();
+            }
             return;
 
         case 'open-wiki':
@@ -787,31 +821,87 @@ async function handleRowMenuAction({ action, id, url }) {
             }
             return;
 
-        case 'hide': {
-            if (!id) return;
-            const settings = await window.api.invoke('get-settings');
-            if (!settings) return;
-
-            const hiddenGames = new Set(settings['hiddenGames']);
-            hiddenGames.add(id);
-            const saved = await window.api.invoke('save-settings', 'hiddenGames', Array.from(hiddenGames));
-            if (!saved) {
-                showAlert('warning', await window.i18n.translate('settings.save-settings-error'));
-                return;
-            }
-
-            removeTableRow('backup', id);
-            removeTableRow('restore', id);
-            showAlert('success', await window.i18n.translate('alert.game_hidden'));
-
-            // A hidden game can no longer be managed, so stop its auto backup.
-            const autoBackupLogs = await window.api.invoke('stop-auto-backup', id);
-            if (autoBackupLogs) {
-                await showAutoBackupSummary(autoBackupLogs);
-            }
+        case 'hide':
+            await hideGames(ids);
             return;
-        }
+
+        default:
+            return;
     }
+}
+
+// Adds the ids to a list kept in settings, or takes them out of it
+async function updateSavedList(key, ids, add) {
+    const settings = await window.api.invoke('get-settings');
+    if (!settings) return false;
+
+    const list = new Set(settings[key]);
+    ids.forEach(id => (add ? list.add(id) : list.delete(id)));
+
+    const saved = await window.api.invoke('save-settings', key, Array.from(list));
+    if (!saved) {
+        showAlert('warning', await window.i18n.translate('settings.save-settings-error'));
+    }
+    return saved;
+}
+
+async function setPinned(ids, pinned) {
+    if (!await updateSavedList('pinnedGames', ids, pinned)) return;
+
+    for (const tabName of ['backup', 'restore']) {
+        ids.forEach((id) => {
+            const row = rowOf(tabName, id);
+            if (row) setIcon(row, 'pin', pinned);
+        });
+        await sortTable(tabName, { immediate: true });
+    }
+}
+
+// Stops the running ones among ids; one summary covers them all
+async function stopAutoBackups(ids, alwaysReport = false) {
+    const running = Object.keys(await window.api.invoke('get-auto-backup-state'));
+    const stopping = ids.filter(id => running.includes(id));
+    const logs = [];
+    for (const id of stopping) {
+        logs.push(...(await window.api.invoke('stop-auto-backup', id) || []));
+    }
+    if (stopping.length > 0 || alwaysReport) {
+        await showAutoBackupSummary(logs);
+    }
+}
+
+async function hideGames(ids) {
+    const hideable = ids.filter(id => !isCustomGame(id));
+    if (hideable.length === 0) return;
+
+    // One game is easy to bring back; a whole selection hidden by a slip is not
+    if (hideable.length > 1) {
+        const confirmed = await showInfoModal(
+            await window.i18n.translate('alert.confirm_hide_games', { count: hideable.length }),
+            await window.i18n.translate('alert.confirm_hide_games_message', {
+                options: await window.i18n.translate('main.options'),
+                manage: await window.i18n.translate('main.manage_hidden_games'),
+                interpolation: { escapeValue: false },
+            }),
+            'yesno');
+        if (!confirmed) return;
+    }
+
+    if (!await updateSavedList('hiddenGames', hideable, true)) return;
+
+    hideable.forEach((id) => {
+        removeTableRow('backup', id);
+        removeTableRow('restore', id);
+    });
+    showAlert('success', hideable.length === 1
+        ? await window.i18n.translate('alert.game_hidden')
+        : await window.i18n.translate('alert.games_hidden', { count: hideable.length }));
+    if (hideable.length < ids.length) {
+        showAlert('info', await window.i18n.translate('alert.custom_games_not_hidden', { count: ids.length - hideable.length }));
+    }
+
+    // A hidden game can no longer be managed, so stop its auto backup.
+    await stopAutoBackups(hideable);
 }
 
 function setupRowMenu() {
@@ -826,11 +916,11 @@ function setupRowMenu() {
 
     window.api.receive('row-menu-action', (action) => {
         openForButton = null;
-        handleRowMenuAction(action);
+        handleMenuAction(action);
     });
 
     document.addEventListener('click', async (event) => {
-        const button = event.target.closest('.row-menu-button');
+        const button = event.target.closest('.row-menu-button, .selection-menu-button');
 
         if (!button) {
             closeMenu();
@@ -842,7 +932,7 @@ function setupRowMenu() {
         }
 
         openForButton = button;
-        await openRowMenu(button);
+        await openMenu(button);
     });
 
     // A separate window cannot ride along with the row, so dismiss on any move.
@@ -856,15 +946,6 @@ function setupRowMenu() {
     document.querySelectorAll('#main-tab button[role="tab"]').forEach((tab) => {
         tab.addEventListener('click', closeMenu);
     });
-}
-
-// The sorter already groups pinned rows, so flipping the icon is the whole operation
-async function setGamePinned(tabName, wikiId, pinned) {
-    const row = document.querySelector(`#${tabName} tbody tr[data-wiki-id="${wikiId}"]`);
-    if (!row) return;
-
-    setIcon(row, 'pin', pinned);
-    await sortTable(tabName, { immediate: true });
 }
 
 // ======================================================================
@@ -898,6 +979,8 @@ export async function updateSelectedCountAndSize(tabName) {
     totalSizeWidget.innerHTML = await window.i18n.translate(`main.total_${tabName}_size`, {
         size: formatSize(total_size)
     });
+
+    document.getElementById(`${tabName}-selection-menu`).disabled = total_selected === 0;
 }
 
 // Function to setup "Select All" checkbox functionality

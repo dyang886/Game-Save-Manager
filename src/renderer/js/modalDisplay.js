@@ -1,4 +1,4 @@
-import { showAlert, updateProgress, operationStartCheck, wrapNumberInput } from './utility.js';
+import { showAlert, updateProgress, operationStartCheck, wrapNumberInput, formatBackupTime } from './utility.js';
 import { setIcon, formatSize, addOrUpdateTableRow, removeTableRow, updateSelectedCountAndSize } from './commonTabs.js';
 
 // ======================================================================
@@ -6,9 +6,7 @@ import { setIcon, formatSize, addOrUpdateTableRow, removeTableRow, updateSelecte
 // ======================================================================
 // Helper function for Backup Management Modal to update backup date display
 function updateBackupDateDisplay(backupDateDisplay, backupDate, customName, isPermanent) {
-    const formattedDate = backupDate.replace(/(\d{4})-(\d{1,2})-(\d{1,2})_(\d{1,2})-(\d{1,2})/, (match, year, month, day, hour, minute) => {
-        return `${year}/${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-    });
+    const formattedDate = formatBackupTime(Number(backupDateDisplay.closest('tr').dataset.backupTime));
 
     if (isPermanent) {
         const permanentIcon = '<i class="fa-solid fa-star text-yellow-500 mr-2"></i>';
@@ -98,21 +96,34 @@ export async function showManageBackupsModal(wikiId) {
     const browseLocalSaveLabel = await window.i18n.translate('main.browse_local_save');
     const deleteLocalSaveLabel = await window.i18n.translate('main.delete_local_save');
 
+    // Under the date: which device a backup came from, or that it was kept before a cloud restore
+    const cloudState = await window.api.invoke('cloud-state');
+    const keptBeforeRestoreLabel = await window.i18n.translate('cloud.kept_before_restore');
+    const fromDeviceLabels = new Map();
+    for (const backup of gameData.backups) {
+        if (backup.device && (!cloudState.device || backup.device.id !== cloudState.device.id) && !fromDeviceLabels.has(backup.device.name)) {
+            fromDeviceLabels.set(backup.device.name, await window.i18n.translate('cloud.from_device', { device: backup.device.name }));
+        }
+    }
+
     const rowsHtml = gameData.backups
         .sort((a, b) => {
             // Sort by is_permanent (true first), then by date
             if (a.is_permanent !== b.is_permanent) {
                 return b.is_permanent - a.is_permanent;
             }
-            return b.date.localeCompare(a.date);
+            return b.time - a.time || b.date.localeCompare(a.date);
         })
         .map(backup => {
-            const formattedDate = backup.date.replace(/(\d{4})-(\d{1,2})-(\d{1,2})_(\d{1,2})-(\d{1,2})/, (match, year, month, day, hour, minute) => {
-                return `${year}/${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-            });
+            const formattedDate = formatBackupTime(backup.time);
             const backupSize = formatSize(backup.backup_size);
             const permanentIcon = backup.is_permanent ? '<i class="fa-solid fa-star text-yellow-500 mr-2"></i>' : '';
             const renameIcon = backup.is_permanent ? `<button type="button" class="rename-backup-btn text-gray-400 hover:text-blue-500 transition-colors duration-150 ml-2" data-backup-date="${backup.date}"><i class="fa-solid fa-pencil"></i></button>` : '';
+
+            const originLabel = backup.sidelined ? keptBeforeRestoreLabel : (backup.device && fromDeviceLabels.get(backup.device.name)) || '';
+            const origin = originLabel
+                ? `<div class="mt-1 text-xs font-normal text-gray-500 dark:text-gray-400"><i class="fa-solid fa-cloud mr-1"></i>${originLabel}</div>`
+                : '';
 
             // A permanent backup with a custom name shows it above the date
             let dateDisplay;
@@ -122,7 +133,7 @@ export async function showManageBackupsModal(wikiId) {
                 dateDisplay = `${permanentIcon}<span class="backup-date-text">${formattedDate}</span>${renameIcon}`;
             }
 
-            return `<tr class="bg-white border-b dark:bg-[#2d3748] dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-600" data-custom-name="${backup.custom_name || ''}">
+            return `<tr class="bg-white border-b dark:bg-[#2d3748] dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-600" data-custom-name="${backup.custom_name || ''}" data-backup-time="${backup.time}">
                 <td class="px-4 py-3 font-medium text-gray-900 dark:text-white">
                     <div class="flex items-center">
                         <div class="rename-mode hidden items-center bg-white dark:bg-gray-700 rounded-md border border-gray-300 dark:border-gray-600">
@@ -135,6 +146,7 @@ export async function showManageBackupsModal(wikiId) {
                             ${dateDisplay}
                         </div>
                     </div>
+                    ${origin}
                 </td>
                 <td class="px-6 py-3">${backupSize}</td>
                 <td class="px-6 py-3 text-center">
@@ -321,10 +333,8 @@ export async function showManageBackupsModal(wikiId) {
                     if (aIsPermanent !== bIsPermanent) {
                         return bIsPermanent - aIsPermanent;
                     }
-                    // Then sort by date (newest first)
-                    const aDate = a.querySelector('.permanent-backup-btn').dataset.backupDate;
-                    const bDate = b.querySelector('.permanent-backup-btn').dataset.backupDate;
-                    return bDate.localeCompare(aDate);
+                    // Then newest first
+                    return Number(b.dataset.backupTime) - Number(a.dataset.backupTime);
                 });
                 rows.forEach(row => tbody.appendChild(row));
             }
@@ -348,14 +358,9 @@ export async function showManageBackupsModal(wikiId) {
 
                 // Update newest backup date in modal header
                 const newestBackupElement = headerInfo.querySelector('.newest-backup-value');
-                const remainingDates = Array.from(modalContent.querySelectorAll('.permanent-backup-btn'))
-                    .map(b => b.dataset.backupDate)
-                    .sort((a, b) => b.localeCompare(a));
-                if (remainingDates.length > 0) {
-                    const formatted = remainingDates[0].replace(/(\d{4})-(\d{1,2})-(\d{1,2})_(\d{1,2})-(\d{1,2})/, (match, year, month, day, hour, minute) => {
-                        return `${year}/${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-                    });
-                    newestBackupElement.textContent = formatted;
+                const remainingTimes = Array.from(modalContent.querySelectorAll('tbody tr')).map(remaining => Number(remaining.dataset.backupTime));
+                if (remainingTimes.length > 0) {
+                    newestBackupElement.textContent = formatBackupTime(Math.max(...remainingTimes));
                 }
 
                 if (newCount === 0) {
@@ -474,7 +479,12 @@ export async function showAutoBackupSummary(logs) {
     }
 }
 
-export async function showAutoBackupModal(wikiId) {
+// One game opens its own status and switch. Several games get the settings only: confirming starts
+// auto backup on all of them, replacing what any of them already had.
+export async function showAutoBackupModal(target) {
+    const wikiIds = Array.isArray(target) ? target : [target];
+    const wikiId = wikiIds[0];
+    const several = wikiIds.length > 1;
     const modal = document.getElementById('modal-auto-backup');
     const modalOverlay = document.getElementById('modal-overlay');
     const modalTitle = document.getElementById('modal-auto-backup-title');
@@ -495,8 +505,12 @@ export async function showAutoBackupModal(wikiId) {
     }
 
     const autoBackupState = await window.api.invoke('get-auto-backup-state');
-    const isActive = !!autoBackupState[wikiId];
-    const status = autoBackupState[wikiId] || null;
+    const isActive = !several && !!autoBackupState[wikiId];
+    const status = several ? null : autoBackupState[wikiId] || null;
+    const alreadyRunning = wikiIds.filter(id => autoBackupState[id]).length;
+    if (several) {
+        gameTitle = await window.i18n.translate('main.games_count', { count: wikiIds.length });
+    }
 
     // Set title
     const autoBackupLabel = await window.i18n.translate('main.auto_backup');
@@ -534,6 +548,10 @@ export async function showAutoBackupModal(wikiId) {
                 <p class="auto-backup-failures-count text-sm text-red-600 dark:text-red-400 mt-1 ${status.failCount > 0 ? '' : 'hidden'}">${failedCount}</p>
             </div>
         `;
+    } else if (several) {
+        statusHtml = alreadyRunning > 0
+            ? `<p class="mb-4 text-sm text-gray-600 dark:text-gray-300">${await window.i18n.translate('main.auto_backup_replace_note', { count: alreadyRunning })}</p>`
+            : '';
     } else {
         statusHtml = `
             <div class="mb-4 p-3 bg-gray-50 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg">
@@ -589,7 +607,8 @@ export async function showAutoBackupModal(wikiId) {
         wrapNumberInput(intervalInput);
     }
 
-    // Update confirm button text
+    // Update confirm button text; a start for several games leaves the button disabled
+    confirmButton.disabled = false;
     if (isActive) {
         confirmButton.innerHTML = `<span class="text-content">${disableLabel}</span>`;
         confirmButton.className = confirmButton.className.replace(/bg-blue-700 hover:bg-blue-800/, 'bg-red-600 hover:bg-red-700').replace(/dark:bg-blue-600 dark:hover:bg-blue-700/, 'dark:bg-red-700 dark:hover:bg-red-600');
@@ -614,7 +633,10 @@ export async function showAutoBackupModal(wikiId) {
             // Enable auto backup
             const mode = modalContent.querySelector('input[name="auto-backup-mode"]:checked').value;
             const intervalMinutes = parseInt(document.getElementById('auto-backup-interval').value, 10) || 30;
-            await window.api.invoke('start-auto-backup', wikiId, mode, intervalMinutes);
+            document.getElementById('modal-auto-backup-confirm').disabled = true;
+            for (const id of wikiIds) {
+                await window.api.invoke('start-auto-backup', id, mode, intervalMinutes);
+            }
             handleClose();
             showAlert('success', await window.i18n.translate('main.auto_backup_enabled'));
         }
@@ -630,7 +652,7 @@ export async function showAutoBackupModal(wikiId) {
     newConfirmButton.addEventListener('click', handleConfirm);
 
     // Tagged with its game so live auto-backup updates can find it while open
-    modal.dataset.wikiId = String(wikiId);
+    modal.dataset.wikiId = several ? '' : String(wikiId);
 
     modal.classList.add('flex');
     modal.classList.remove('hidden');

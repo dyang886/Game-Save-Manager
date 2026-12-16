@@ -11,8 +11,8 @@ const moment = require('moment');
 
 const { resolvePlaceholder } = require('./gameData');
 const {
-    getGameDisplayName, mapConcurrent, calculateDirectorySize, readJsonFile, writeJsonFile,
-    ensureWritable, fsOriginalCopyFolder, run7za,
+    getGameDisplayName, mapConcurrent, calculateDirectorySize, walkDirectory, readJsonFile, writeJsonFile,
+    ensureWritable, fsOriginalCopyFolder, run7za, backupTime, formatBackupTime,
     findGameInstallPath, getLatestModificationTime, getSettings
 } = require('./global');
 
@@ -52,6 +52,10 @@ const execPromise = util.promisify(exec);
 // ======================================================================
 // Backup discovery
 // ======================================================================
+// A copy kept before a restore is never "the latest", however recent
+const newestFirst = (a, b) => Boolean(a.sidelined) - Boolean(b.sidelined)
+    || backupTime(b.date, b) - backupTime(a.date, a) || b.date.localeCompare(a.date);
+
 // A backup folder never changes once written, so its size is recorded on first sight
 async function resolveBackupSize(backupFolderPath, backup) {
     if (Number.isFinite(backup.backup_size)) return;
@@ -95,12 +99,17 @@ async function fetchBackups(wikiIdFolderPath, wikiId, errors, sizeAllBackups = f
             });
 
             return backupConfig && {
-                date: backupFolder,  // Backup folder name is the date (YYYY-MM-DD_HH-mm)
+                date: backupFolder,  // The folder name: an id, not the time to show or sort by
+                time: backupTime(backupFolder, backupConfig),
                 title: backupConfig.title,
                 zh_CN: backupConfig.zh_CN,
                 backup_size: backupConfig.backup_size ?? null,
                 backup_paths: backupConfig.backup_paths,
                 archive: backupConfig.archive || null,
+                created: backupConfig.created || null,
+                device: backupConfig.device || null,
+                lineage: backupConfig.lineage || null,
+                sidelined: backupConfig.sidelined || false,
                 is_permanent: backupConfig.is_permanent || false,
                 custom_name: backupConfig.custom_name || ''
             };
@@ -109,9 +118,8 @@ async function fetchBackups(wikiIdFolderPath, wikiId, errors, sizeAllBackups = f
 
         if (backups.length === 0) return null;
 
-        // Sort by date and get the latest
-        const latestBackup = backups.sort((a, b) => b.date.localeCompare(a.date))[0];
-        const latestBackupFormatted = moment(latestBackup.date, 'YYYY-MM-DD_HH-mm').format('YYYY/MM/DD HH:mm');
+        const latestBackup = backups.sort(newestFirst)[0];
+        const latestBackupFormatted = formatBackupTime(latestBackup.time);
 
         // The table shows only the latest backup's size; the rest wait until the modal asks
         await Promise.all((sizeAllBackups ? backups : [latestBackup])
@@ -173,8 +181,7 @@ async function restoreGame(gameObj, userActionForAll) {
     try {
         const gameBackupPath = path.join(getSettings().backupPath, gameObj.wiki_page_id.toString());
 
-        // Find the latest backup folder based on the backup date
-        const latestBackupFolder = gameObj.backups.sort((a, b) => b.date.localeCompare(a.date))[0];
+        const latestBackupFolder = gameObj.backups.sort(newestFirst)[0];
         const latestBackupPath = path.join(gameBackupPath, latestBackupFolder.date);
 
         // An archived backup is unpacked to a temp folder, and only once the restore goes ahead
@@ -259,7 +266,7 @@ async function restoreGame(gameObj, userActionForAll) {
             throw Error(i18next.t('alert.ubisoft_not_installed'));
         }
 
-        return { action: localActionForAll, error: null };
+        return { action: localActionForAll, error: null, restored: latestBackupFolder.date };
 
     } catch (error) {
         console.error(`Error during restore for game: ${getGameDisplayName(gameObj)}`, error.stack);
@@ -337,7 +344,29 @@ function resolveTemplatedRestorePath(templatedPath, installFolder) {
         resolvePlaceholder(match.toLowerCase().replace(/\\/g, '/'), gameInstallPath) || match);
 }
 
+// What a backup would overwrite on this device: whether its paths resolve here, and how new the save is
+async function localSaveState(backup) {
+    let restorable = false, exists = false, modified = 0;
+
+    for (const backupPath of backup.backup_paths) {
+        if (backupPath.type === 'reg') {
+            restorable = true;
+            continue;
+        }
+        const destinationPath = resolveTemplatedRestorePath(backupPath.template, backupPath.install_folder);
+        if (!path.isAbsolute(destinationPath.replace(/^[/\\]+/, ''))) continue;
+
+        restorable = true;
+        const walked = await walkDirectory(destinationPath);
+        exists = exists || walked.modifiedMs > 0;
+        modified = Math.max(modified, walked.modifiedMs);
+    }
+
+    return { restorable, exists, modified };
+}
+
 module.exports = {
     getGameDataForRestore,
     restoreGame,
+    localSaveState,
 };

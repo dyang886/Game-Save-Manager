@@ -1,4 +1,4 @@
-const { BrowserWindow, app, dialog, ipcMain, shell } = require('electron');
+const { BrowserWindow, Notification, app, dialog, ipcMain, shell } = require('electron');
 
 const { randomUUID } = require('crypto');
 const fs = require('fs');
@@ -8,12 +8,11 @@ const path = require('path');
 
 const i18next = require('i18next');
 const Backend = require('i18next-fs-backend');
-const moment = require('moment');
 const { pinyin } = require('pinyin');
 
 const {
     createMainWindow, showMainWindow, getMainWin, getStatus, updateStatus, checkAppUpdate, exportBackups,
-    importBackups, browseLocalSave, deleteLocalSave, readJsonFile, writeJsonFile,
+    importBackups, browseLocalSave, deleteLocalSave, readJsonFile, writeJsonFile, backupTime, formatBackupTime,
     osKeyMap, loadSettings, saveSettings, getSettings,
     moveFilesWithProgress, getCurrentVersion, getLatestVersion, updateApp,
     startVersionPing, stopVersionPing
@@ -21,6 +20,7 @@ const {
 const { getGameData, initializeGameData, detectGamePaths, getAllAccountIds } = require('./gameData');
 const { getGameDataFromDB, getAllGameDataFromDB, getGameTitlesByIds, backupGame, updateDatabase } = require('./backup');
 const { getGameDataForRestore, restoreGame } = require("./restore");
+const cloudSync = require('./cloudSync');
 const {
     startAutoBackup, stopAutoBackup, getAutoBackupState, restoreAutoBackups,
     refreshAutoBackupWatchers, stopAllAutoBackups
@@ -86,6 +86,10 @@ app.whenReady().then(async () => {
         await saveSettings('uid', randomUUID());
     }
 
+    if (!getSettings().deviceId) {
+        await saveSettings('deviceId', randomUUID());
+    }
+
     if (getSettings().gameInstalls === 'uninitialized') {
         await detectGamePaths();
         await saveSettings('gameInstalls', getGameData().detectedGamePaths);
@@ -100,6 +104,37 @@ app.whenReady().then(async () => {
     startVersionPing();
 
     await restoreAutoBackups();
+
+    const announcedOffers = new Set();
+    cloudSync.start((cloudState, storeChanged) => {
+        const win = getMainWin();
+        if (!win || win.isDestroyed()) return;
+
+        win.webContents.send('cloud-state', cloudState);
+        if (storeChanged) {
+            win.webContents.send('update-backup-table');
+            win.webContents.send('update-restore-table');
+        }
+
+        // In the tray or behind other windows, a newer save would otherwise go unnoticed
+        for (const offer of cloudState.offers) {
+            const offerId = `${offer.wikiId}/${offer.backupId}`;
+            if (announcedOffers.has(offerId)) continue;
+            announcedOffers.add(offerId);
+
+            if (win.isVisible() && win.isFocused()) continue;
+            const game = getSettings().language === 'zh_CN' && offer.zh_CN ? offer.zh_CN : offer.title;
+            const notification = new Notification({
+                title: i18next.t('main.title'),
+                body: i18next.t('cloud.offer_notification', { game, device: offer.device, interpolation: { escapeValue: false } }),
+            });
+            notification.on('click', () => {
+                showMainWindow();
+                getMainWin().webContents.send('open-cloud-offers');
+            });
+            notification.show();
+        }
+    });
 
     getMainWin().webContents.once('did-finish-load', () => {
         if (pendingGSMPath) {
@@ -143,6 +178,16 @@ ipcMain.handle('save-settings', async (event, keyOrUpdates, value) => {
 
     if (changedKeys.includes('backupAllAccounts')) {
         await refreshAutoBackupWatchers();
+    }
+
+    if (changedKeys.includes('cloudBackupsPerGame') || changedKeys.includes('maxBackups')) {
+        cloudSync.restartSync();
+    }
+
+    if (changedKeys.includes('cloudExcludedGames')) {
+        // Offers depend only on what is already here, so they update even while offline
+        await cloudSync.refreshOffers();
+        cloudSync.restartSync();
     }
 
     return true;
@@ -354,7 +399,11 @@ ipcMain.handle('fetch-restore-table-data', async (event, wikiId = null, sizeAllB
 });
 
 ipcMain.handle('restore-game', async (event, gameObj, userActionForAll) => {
-    return await restoreGame(gameObj, userActionForAll);
+    const result = await restoreGame(gameObj, userActionForAll);
+    if (result.restored) {
+        await cloudSync.restored(gameObj.wiki_page_id, result.restored);
+    }
+    return result;
 });
 
 // Names by wiki id, for hidden games that may have no backups or be uninstalled
@@ -369,7 +418,8 @@ ipcMain.handle('get-game-titles', async (event, wikiIds) => {
 ipcMain.handle('confirm-delete-backup', async (event, wikiId, backupDate) => {
     try {
         const backupPath = path.join(getSettings().backupPath, wikiId.toString(), backupDate);
-        const formattedDate = moment(backupDate, 'YYYY-MM-DD_HH-mm').format('YYYY/MM/DD HH:mm');
+        const backupConfig = await readJsonFile(path.join(backupPath, 'backup_info.json')).catch(() => null);
+        const formattedDate = formatBackupTime(backupTime(backupDate, backupConfig));
 
         const confirmTitle = i18next.t('alert.confirm_delete_backup_title');
         const baseMessage = i18next.t('alert.confirm_delete_backup_message');
@@ -387,6 +437,7 @@ ipcMain.handle('confirm-delete-backup', async (event, wikiId, backupDate) => {
         // If user clicked "Yes"
         if (response.response === 0) {
             fsOriginal.rmSync(backupPath, { recursive: true, force: true });
+            cloudSync.backupDeleted(wikiId, backupDate);
             return true;
         }
 
@@ -409,7 +460,10 @@ ipcMain.handle('update-backup-info', async (event, wikiId, backupDate, key, valu
 
         const backupConfig = await readJsonFile(configFilePath);
         backupConfig[key] = value;
+        // When both devices edit a backup, the later edit wins
+        backupConfig.updated = new Date().toISOString();
         await writeJsonFile(configFilePath, backupConfig);
+        cloudSync.requestSync();
 
         return true;
 
@@ -418,6 +472,93 @@ ipcMain.handle('update-backup-info', async (event, wikiId, backupDate, key, valu
         getMainWin().webContents.send('show-alert', 'error', i18next.t('alert.backup_update_failed'));
         return false;
     }
+});
+
+// ======================================================================
+// Cloud sync
+// ======================================================================
+ipcMain.handle('cloud-state', () => cloudSync.publicState());
+
+ipcMain.handle('cloud-connect', async (event, connectorId, options = {}) => {
+    try {
+        await cloudSync.connect(connectorId, { cloudFolderPath: String(options.cloudFolderPath || '') });
+        // Signing in happened in the browser: come back to the front
+        showMainWindow();
+        return null;
+    } catch (error) {
+        console.error(`Could not connect cloud sync: ${error.message}`);
+        return error.message;
+    }
+});
+
+ipcMain.handle('cloud-choose-folder', async (event, options = {}) => {
+    try {
+        await cloudSync.chooseFolder({ top: Boolean(options.top), web: Boolean(options.web) });
+        showMainWindow();
+        return null;
+    } catch (error) {
+        console.error(`Could not change the cloud folder: ${error.message}`);
+        return error.message;
+    }
+});
+
+ipcMain.on('cloud-open-folder', () => {
+    const { location } = cloudSync.publicState();
+    if (location) shell.openExternal(location.url);
+});
+
+ipcMain.handle('cloud-disconnect', () => cloudSync.disconnect());
+
+ipcMain.on('cloud-cancel-connect', () => {
+    cloudSync.cancelConnect();
+});
+
+ipcMain.on('cloud-sync-now', () => {
+    cloudSync.requestSync(0);
+});
+
+// Answers the offer of a newer save from another device: restore it, keep this device's, or not now
+ipcMain.handle('cloud-offer', async (event, wikiId, choice) => {
+    await cloudSync.refreshOffers();
+    const offer = cloudSync.publicState().offers.find(candidate => candidate.wikiId === String(wikiId));
+    if (!offer) return { error: null };
+
+    if (choice === 'dismiss') {
+        await cloudSync.dismissOffer(wikiId);
+        return { error: null };
+    }
+
+    const { games: localGames } = await getGameDataFromDB(false, wikiId);
+
+    // Either choice changes what both tables show for the game
+    const refreshTables = () => {
+        getMainWin().webContents.send('update-backup-table');
+        getMainWin().webContents.send('update-restore-table');
+    };
+
+    if (choice === 'keep') {
+        await cloudSync.supersede(wikiId);
+        const error = localGames[0] ? await backupGame(localGames[0]) : null;
+        refreshTables();
+        return { error };
+    }
+
+    const { games } = await getGameDataForRestore(wikiId);
+    const backup = games[0] && games[0].backups.find(candidate => candidate.date === offer.backupId);
+    if (!backup) return { error: i18next.t('alert.no_backups_found') };
+
+    // The save here has changes of its own: keep them as a backup before they are replaced
+    if (offer.status === 'conflict' && localGames[0]) {
+        const backupError = await backupGame(localGames[0], { sidelined: true });
+        if (backupError) return { error: backupError };
+    }
+
+    const result = await restoreGame({ ...games[0], backups: [backup] }, 'replace');
+    if (result.restored) {
+        await cloudSync.restored(wikiId, result.restored);
+    }
+    refreshTables();
+    return result;
 });
 
 ipcMain.on('open-backup-folder', async (event, wikiId) => {
