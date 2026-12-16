@@ -184,12 +184,6 @@ ipcMain.handle('save-settings', async (event, keyOrUpdates, value) => {
         cloudSync.restartSync();
     }
 
-    if (changedKeys.includes('cloudExcludedGames')) {
-        // Offers depend only on what is already here, so they update even while offline
-        await cloudSync.refreshOffers();
-        cloudSync.restartSync();
-    }
-
     return true;
 });
 
@@ -479,9 +473,9 @@ ipcMain.handle('update-backup-info', async (event, wikiId, backupDate, key, valu
 // ======================================================================
 ipcMain.handle('cloud-state', () => cloudSync.publicState());
 
-ipcMain.handle('cloud-connect', async (event, connectorId, options = {}) => {
+ipcMain.handle('cloud-connect', async (event, connectorId) => {
     try {
-        await cloudSync.connect(connectorId, { cloudFolderPath: String(options.cloudFolderPath || '') });
+        await cloudSync.connect(connectorId);
         // Signing in happened in the browser: come back to the front
         showMainWindow();
         return null;
@@ -493,7 +487,7 @@ ipcMain.handle('cloud-connect', async (event, connectorId, options = {}) => {
 
 ipcMain.handle('cloud-choose-folder', async (event, options = {}) => {
     try {
-        await cloudSync.chooseFolder({ top: Boolean(options.top), web: Boolean(options.web) });
+        await cloudSync.chooseFolder({ top: Boolean(options.top) });
         showMainWindow();
         return null;
     } catch (error) {
@@ -506,6 +500,8 @@ ipcMain.on('cloud-open-folder', () => {
     const { location } = cloudSync.publicState();
     if (location) shell.openExternal(location.url);
 });
+
+ipcMain.handle('cloud-exclude', (event, wikiIds, excluded) => cloudSync.setExcluded(wikiIds, Boolean(excluded)));
 
 ipcMain.handle('cloud-disconnect', () => cloudSync.disconnect());
 

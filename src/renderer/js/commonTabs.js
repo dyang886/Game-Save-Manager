@@ -336,7 +336,7 @@ export function createBackupTableRow(gameTitle, platformIcons, backupSize, newes
             <span data-icon="pin" class="hidden"><i class="fa-solid fa-thumbtack text-red-500 mr-2"></i></span>
             <span data-icon="star" class="hidden"><i class="fa-solid fa-star text-yellow-500 mr-2"></i></span>
             <span data-icon="timer" class="hidden"><i class="fa-solid fa-clock-rotate-left text-green-500 mr-2"></i></span>
-            <span data-icon="cloud-off" class="hidden"><span class="relative inline-block mr-2 text-gray-400"><i class="fa-solid fa-cloud"></i><i class="fa-solid fa-slash absolute left-0 top-1/2 -translate-y-1/2"></i></span></span>
+            <span data-icon="cloud-off" class="hidden"><span class="inline-grid mr-2 text-gray-400"><i class="fa-solid fa-cloud col-start-1 row-start-1"></i><i class="fa-solid fa-slash col-start-1 row-start-1"></i></span></span>
             ${gameTitle}
         </th>
         <td class="px-6 py-4 truncate">
@@ -376,7 +376,7 @@ export function createRestoreTableRow(gameTitle, backupCount, backupSize, newest
             <span data-icon="pin" class="hidden"><i class="fa-solid fa-thumbtack text-red-500 mr-2"></i></span>
             <span data-icon="star" class="hidden"><i class="fa-solid fa-star text-yellow-500 mr-2"></i></span>
             <span data-icon="timer" class="hidden"><i class="fa-solid fa-clock-rotate-left text-green-500 mr-2"></i></span>
-            <span data-icon="cloud-off" class="hidden"><span class="relative inline-block mr-2 text-gray-400"><i class="fa-solid fa-cloud"></i><i class="fa-solid fa-slash absolute left-0 top-1/2 -translate-y-1/2"></i></span></span>
+            <span data-icon="cloud-off" class="hidden"><span class="inline-grid mr-2 text-gray-400"><i class="fa-solid fa-cloud col-start-1 row-start-1"></i><i class="fa-solid fa-slash col-start-1 row-start-1"></i></span></span>
             ${gameTitle}
         </th>
         <td class="px-6 py-4 truncate backup-count">
@@ -739,7 +739,7 @@ async function buildMenuItems(ids, tabName) {
 
     if (cloudConnected) {
         const excluded = countIn(settings.cloudExcludedGames);
-        if (excluded < ids.length) items.push({ action: 'cloud-exclude', icon: 'ban', i18n: 'cloud.exclude_game' });
+        if (excluded < ids.length) items.push({ action: 'cloud-exclude', icon: 'cloud-off', i18n: 'cloud.exclude_game' });
         if (excluded > 0) items.push({ action: 'cloud-include', icon: 'cloud', i18n: 'cloud.include_game' });
     }
 
@@ -808,9 +808,7 @@ async function handleMenuAction({ action, id, url }) {
 
         case 'cloud-exclude':
         case 'cloud-include':
-            if (await updateSavedList('cloudExcludedGames', ids, action === 'cloud-exclude')) {
-                await refreshCloudIcons();
-            }
+            await setCloudSync(ids, action === 'cloud-include');
             return;
 
         case 'open-wiki':
@@ -843,6 +841,20 @@ async function updateSavedList(key, ids, add) {
         showAlert('warning', await window.i18n.translate('settings.save-settings-error'));
     }
     return saved;
+}
+
+// Which games sync is one choice for all of the user's devices, so taking games out of it asks first
+async function setCloudSync(ids, synced) {
+    if (!synced) {
+        const confirmed = await showInfoModal(
+            await window.i18n.translate(ids.length === 1 ? 'cloud.confirm_exclude_one' : 'cloud.confirm_exclude_many', { count: ids.length }),
+            await window.i18n.translate('cloud.confirm_exclude_message'),
+            'yesno');
+        if (!confirmed) return;
+    }
+
+    await window.api.invoke('cloud-exclude', ids, !synced);
+    await refreshCloudIcons();
 }
 
 async function setPinned(ids, pinned) {

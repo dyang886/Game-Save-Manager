@@ -16,6 +16,7 @@ const ACCOUNT_LABELS = {
 const element = (id) => document.getElementById(`settings-${id}`);
 
 let cloudState = null;
+let folderChange = null;  // the card row to show while the backups folder is being moved
 
 window.api.receive('open-settings-modal', () => {
     showSettingsModal();
@@ -68,20 +69,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    element('cloud-select-folder').addEventListener('click', async () => {
-        const result = await window.api.invoke('open-dialog');
-        if (result.filePaths && result.filePaths.length > 0) {
-            element('cloud-folder').value = result.filePaths[0];
-        }
-    });
-
-    element('cloud-connect').addEventListener('click', async () => {
-        const error = await window.api.invoke('cloud-connect', 'folder', { cloudFolderPath: element('cloud-folder').value.trim() });
-        if (error) {
-            showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
-        }
-    });
-
     element('cloud-storage').addEventListener('change', (event) => selectStorage(event.target.value));
 
     element('cloud-google-sign-in').addEventListener('click', async () => {
@@ -101,9 +88,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     element('cloud-change-folder').addEventListener('click', () => showCloudRow('destination'));
     element('cloud-destination-cancel').addEventListener('click', () => showCloudRow('actions'));
-    element('cloud-folder-top').addEventListener('click', () => changeFolder({ top: true }));
-    element('cloud-folder-pick').addEventListener('click', () => changeFolder());
-    element('cloud-folder-web').addEventListener('click', () => changeFolder({ web: true }));
+    element('cloud-folder-top').addEventListener('click', () => changeFolder(true));
+    element('cloud-folder-pick').addEventListener('click', () => changeFolder(false));
     element('cloud-sync-now').addEventListener('click', () => window.api.send('cloud-sync-now'));
 
     element('auto-detect-paths').addEventListener('click', async () => {
@@ -141,18 +127,21 @@ function selectStorage(storage) {
     });
 }
 
-// The connected card shows one row at a time: its buttons, where the folder should go, or the wait for the browser
+// The connected card shows one row at a time: its buttons, where the folder should go,
+// the wait for the browser, or the wait for the move
 function showCloudRow(name) {
-    for (const row of ['actions', 'destination', 'choosing']) {
+    for (const row of ['actions', 'destination', 'choosing', 'moving']) {
         element(`cloud-${row}`).classList.toggle('hidden', row !== name);
         element(`cloud-${row}`).classList.toggle('flex', row === name);
     }
 }
 
-async function changeFolder({ top = false, web = false } = {}) {
+async function changeFolder(top) {
     // As with signing in, the browser takes over until a folder is picked there
-    showCloudRow(top ? 'actions' : 'choosing');
-    const error = await window.api.invoke('cloud-choose-folder', { top, web });
+    folderChange = top ? 'moving' : 'choosing';
+    showCloudRow(folderChange);
+    const error = await window.api.invoke('cloud-choose-folder', { top });
+    folderChange = null;
     showCloudRow('actions');
 
     const plain = { interpolation: { escapeValue: false } };
@@ -190,9 +179,7 @@ async function renderCloud() {
 
     if (connected) {
         const plain = { interpolation: { escapeValue: false } };
-        const target = cloudState.connector === 'googleDrive'
-            ? await window.i18n.translate('cloud.google_target', { account: cloudState.account, ...plain })
-            : cloudState.folderPath;
+        const target = await window.i18n.translate('cloud.google_target', { account: cloudState.account, ...plain });
         element('cloud-target').textContent = await window.i18n.translate('cloud.connected_to', { target, ...plain });
         element('cloud-status').textContent = await cloudStatusText(cloudState);
         element('cloud-status').classList.toggle('text-red-500', Boolean(cloudState.error) && cloudState.phase !== 'syncing');
@@ -250,7 +237,9 @@ async function showSettingsModal(section = 'general') {
     element('archive-backups').checked = settings.archiveBackups;
     element('archive-backups').dataset.saved = String(Boolean(settings.archiveBackups));
     element('archive-backups').disabled = false;
-    element('cloud-folder').value = settings.cloudFolderPath || '';
+    element('archive-backups-hint').classList.add('hidden');
+    element('skip-save-conflict').checked = Boolean(settings.skipSaveConflictPrompt);
+    element('exact-restore').checked = Boolean(settings.exactRestore);
     element('device-name').value = cloudState.device ? cloudState.device.name : '';
     element('cloud-backups-per-game').value = settings.cloudBackupsPerGame;
     element('launch-at-startup').checked = settings.launchAtStartup;
@@ -267,13 +256,10 @@ async function showSettingsModal(section = 'general') {
         settings.gameInstalls.forEach(addGameInstallPath);
     }
 
-    // A build without a Google client id offers the folder only
-    for (const option of element('cloud-storage').options) {
-        option.hidden = !cloudState.available.includes(option.value);
-    }
     setWaitingForGoogle(false);
-    showCloudRow('actions');
-    selectStorage(settings.cloudConnector || cloudState.available.find(id => id === 'googleDrive') || 'folder');
+    showCloudRow(folderChange || 'actions');
+    const offered = [...element('cloud-storage').options].map(option => option.value);
+    selectStorage(offered.includes(settings.cloudConnector) ? settings.cloudConnector : offered[0]);
     await renderCloud();
     selectSection(section);
     modal.classList.add('flex');
@@ -310,7 +296,9 @@ async function saveSettings() {
         minimizeToTrayOnClose: element('minimize-to-tray-on-close').checked,
         autoAppUpdate: element('auto-app-update').checked,
         autoDbUpdate: element('auto-db-update').checked,
-        backupAllAccounts: element('backup-scope-all').checked
+        backupAllAccounts: element('backup-scope-all').checked,
+        skipSaveConflictPrompt: element('skip-save-conflict').checked,
+        exactRestore: element('exact-restore').checked
     };
 
     if (!sameGameInstalls) {

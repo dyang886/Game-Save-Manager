@@ -243,6 +243,8 @@ async function restoreGame(gameObj, userActionForAll) {
             if (backupType === 'folder') {
                 fsOriginal.mkdirSync(destinationPath, { recursive: true });
                 await fsOriginalCopyFolder(sourcePath, destinationPath);
+                // Only after the copy, so a restore that fails half way has removed nothing
+                if (getSettings().exactRestore) await removeExtras(sourcePath, destinationPath);
 
             } else if (backupType === 'file') {
                 fsOriginal.mkdirSync(path.dirname(destinationPath), { recursive: true });
@@ -279,7 +281,24 @@ async function restoreGame(gameObj, userActionForAll) {
     }
 }
 
+// Leaves a save folder with nothing in it that its backup does not have
+async function removeExtras(backupFolder, saveFolder) {
+    for (const entry of await fsOriginal.promises.readdir(saveFolder, { withFileTypes: true })) {
+        const backedUp = path.join(backupFolder, entry.name);
+        const found = path.join(saveFolder, entry.name);
+
+        if (!fsOriginal.existsSync(backedUp)) {
+            await fsOriginal.promises.rm(found, { recursive: true, force: true });
+        } else if (entry.isDirectory()) {
+            await removeExtras(backedUp, found);
+        }
+    }
+}
+
 async function shouldSkip(pathsToCheck, gameDisplayName, userActionForAll) {
+    // Switched off in settings, the warning is skipped and a newer save here is replaced like any other
+    if (getSettings().skipSaveConflictPrompt) return { skip: false, actionForAll: userActionForAll };
+
     let latestSourceModTime = new Date(0);
     let latestDestModTime = new Date(0);
 

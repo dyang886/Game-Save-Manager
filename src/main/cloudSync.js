@@ -11,12 +11,12 @@ const { localSaveState } = require('./restore');
 
 // Each connector moves files to one kind of storage; everything else here is the same for all of them
 const CONNECTORS = {
-    folder: require('./connectors/folder'),
     googleDrive: require('./connectors/googleDrive'),
 };
 
 const INFO_NAME = 'backup_info.json';
 const CUSTOM_ENTRIES = 'custom_entries.json';
+const EXCLUSIONS = 'excluded_games.json';
 // Markers beside a game's backups: they tell the other devices about a backup the cloud no longer holds
 const TOMBSTONE_SUFFIX = '.deleted';
 const EDIT_SUFFIX = '.edited';
@@ -57,6 +57,9 @@ function getState() {
         state.games = state.games || {};
         state.remote = state.remote || {};
         state.deletions = state.deletions || [];
+        // Each game's latest choice; what this device had excluded before the choice was shared counts as chosen now
+        state.exclusions = state.exclusions || Object.fromEntries((getSettings().cloudExcludedGames || [])
+            .map(wikiId => [wikiId, { excluded: true, rev: 1, changed: new Date().toISOString() }]));
     }
     return state;
 }
@@ -83,11 +86,9 @@ function publicState() {
     const cloud = getConnector();
     return {
         connector: cloud ? settings.cloudConnector : null,
-        // Storage with a place of its own to show and a way to change it; a plain folder is its own path
+        // Storage with a place of its own to show and a way to change it
         location: cloud && cloud.where ? cloud.where() : null,
-        available: Object.keys(CONNECTORS).filter(id => !CONNECTORS[id].available || CONNECTORS[id].available()),
         account: settings.cloudAccount,
-        folderPath: settings.cloudFolderPath,
         backupsPerGame: settings.cloudBackupsPerGame,
         device: getDevice(),
         phase,
@@ -105,7 +106,7 @@ function getConnector() {
     const settings = getSettings();
     if (!CONNECTORS[settings.cloudConnector]) return null;
 
-    connector = connector || CONNECTORS[settings.cloudConnector](settings);
+    connector = connector || CONNECTORS[settings.cloudConnector]();
     return connector;
 }
 
@@ -115,15 +116,16 @@ const isConnected = () => Boolean(getConnector());
 function forgetRemote() {
     getState().remote = {};
     state.customEntries = null;
+    state.exclusionsSeen = null;
     state.deletions = [];
     state.lastSync = null;
 }
 
-async function connect(connectorId, options = {}) {
-    const candidate = CONNECTORS[connectorId]({ ...getSettings(), ...options });
+async function connect(connectorId) {
+    const candidate = CONNECTORS[connectorId]();
     const { account } = await candidate.check({ interactive: true });
 
-    await saveSettings({ cloudConnector: connectorId, cloudAccount: account, ...options });
+    await saveSettings({ cloudConnector: connectorId, cloudAccount: account });
     connector = candidate;
     lastError = null;
     forgetRemote();
@@ -136,7 +138,7 @@ async function chooseFolder(options) {
     const cloud = getConnector();
     if (!cloud || !cloud.chooseFolder) return;
 
-    await cloud.chooseFolder(getSettings().cloudAccount, options);
+    await cloud.chooseFolder(options);
     notify();
 }
 
@@ -248,7 +250,8 @@ async function dismissOffer(wikiId) {
 }
 
 function backupDeleted(wikiId, backupId) {
-    if (!isConnected()) return;
+    // Out of sync, a game's backups are this device's business alone
+    if (!isConnected() || excludedGames().has(String(wikiId))) return;
 
     getState().deletions.push({ id: `${wikiId}/${backupId}`, deleted: new Date().toISOString() });
     saveState();
@@ -300,11 +303,16 @@ async function readRemote(cloud, signal) {
     const backups = new Map();
     const tombstones = new Map();
     const edits = new Map();
-    let customEntries = null;
+    const inCloud = new Set();
+    let customEntries = null, exclusionsFile = null;
 
     const files = (await cloud.list()).filter((file) => {
         const parts = file.key.split('/');
         if (file.key === CUSTOM_ENTRIES) customEntries = file;
+        if (file.key === EXCLUSIONS) exclusionsFile = file;
+        // A folder counts even when empty: an upload that was stopped leaves just that behind
+        if (parts.length > 1 || file.folder) inCloud.add(parts[0]);
+        if (file.folder) return false;
         return (parts.length === 3 && parts[2] === INFO_NAME)
             || (parts.length === 2 && (parts[1].endsWith(TOMBSTONE_SUFFIX) || parts[1].endsWith(EDIT_SUFFIX)));
     });
@@ -335,7 +343,7 @@ async function readRemote(cloud, signal) {
 
     signal.throwIfAborted();
     state.remote = seen;
-    return { backups, tombstones, edits, customEntries };
+    return { backups, tombstones, edits, customEntries, exclusionsFile, inCloud };
 }
 
 // ======================================================================
@@ -436,6 +444,22 @@ function makePlan({ local, remote, tombstones, edits = new Map(), deletions, lim
     return [...removals, ...infos, ...uploads, ...downloads, ...retention];
 }
 
+// Pure: a game taken out of sync leaves the cloud, once this device holds every backup the cloud has of it
+function leavePlan({ local, remote, tombstones, excluded, inCloud }) {
+    const actions = [];
+    for (const wikiId of inCloud) {
+        if (!excluded.has(wikiId)) continue;
+
+        for (const [id, { info }] of remote) {
+            if (id.split('/')[0] === wikiId && !local.has(id) && !tombstones.has(id)) {
+                actions.push({ type: 'download', id, size: info.backup_size || 0 });
+            }
+        }
+        actions.push({ type: 'leave', id: wikiId });
+    }
+    return actions;
+}
+
 // ======================================================================
 // Carrying a plan out
 // ======================================================================
@@ -518,6 +542,14 @@ async function carryOut(cloud, actions, local, remote, signal) {
                     if (action.retention && failedGames.has(wikiId)) break;
                     if (action.edit) await cloud.write(`${action.id}${EDIT_SUFFIX}`, JSON.stringify(action.edit));
                     await cloud.remove(action.id);
+                    break;
+                case 'leave':
+                    // A backup that could not be fetched first would be gone with the folder
+                    if (failedGames.has(wikiId)) break;
+                    await cloud.remove(wikiId);
+                    for (const key of Object.keys(state.remote)) {
+                        if (key.startsWith(`${wikiId}/`)) delete state.remote[key];
+                    }
                     break;
                 case 'applyEdit': {
                     const { dir } = local.get(action.id);
@@ -606,6 +638,65 @@ async function syncCustomEntries(cloud, remoteFile) {
 }
 
 // ======================================================================
+// Games kept out of the cloud
+// ======================================================================
+// One choice for all devices: every change carries a revision, the latest wins game by game, and the
+// list travels as one small file. settings.cloudExcludedGames is this device's view of it.
+const excludedGames = () => new Set(Object.keys(getState().exclusions).filter(wikiId => state.exclusions[wikiId].excluded));
+const later = (entry, other) => !other || entry.rev > other.rev || (entry.rev === other.rev && entry.changed > other.changed);
+
+async function applyExclusions() {
+    const excluded = excludedGames();
+    state.deletions = state.deletions.filter(deletion => !excluded.has(deletion.id.split('/')[0]));
+    saveState();
+
+    const list = [...excluded].sort();
+    if (JSON.stringify(list) !== JSON.stringify(getSettings().cloudExcludedGames)) {
+        await saveSettings('cloudExcludedGames', list);
+    }
+}
+
+async function setExcluded(wikiIds, excluded) {
+    const known = getState().exclusions;
+    for (const wikiId of wikiIds.map(String)) {
+        const entry = known[wikiId];
+        if (Boolean(entry && entry.excluded) === excluded) continue;
+        known[wikiId] = { excluded, rev: ((entry && entry.rev) || 0) + 1, changed: new Date().toISOString() };
+    }
+    await applyExclusions();
+    await refreshOffers();
+    restartSync();
+}
+
+async function syncExclusions(cloud, remoteFile) {
+    const mine = getState().exclusions;
+    const seen = state.exclusionsSeen;
+    let theirs = {};
+    if (remoteFile) {
+        theirs = seen && seen.version === remoteFile.version
+            ? seen.content
+            : await cloud.read(EXCLUSIONS).then(JSON.parse).catch(() => ({}));
+    }
+
+    let learned = false;
+    for (const [wikiId, entry] of Object.entries(theirs)) {
+        if (entry && typeof entry.rev === 'number' && later(entry, mine[wikiId])) {
+            mine[wikiId] = { excluded: Boolean(entry.excluded), rev: entry.rev, changed: String(entry.changed || '') };
+            learned = true;
+        }
+    }
+    if (Object.entries(mine).some(([wikiId, entry]) => later(entry, theirs[wikiId]))) {
+        const uploaded = await cloud.write(EXCLUSIONS, JSON.stringify(mine));
+        state.exclusionsSeen = { version: uploaded.version, content: JSON.parse(JSON.stringify(mine)) };
+    } else if (remoteFile) {
+        state.exclusionsSeen = { version: remoteFile.version, content: theirs };
+    }
+
+    if (learned) await applyExclusions();
+    return learned;
+}
+
+// ======================================================================
 // Syncing
 // ======================================================================
 function requestSync(delay = SYNC_DELAY) {
@@ -656,22 +747,26 @@ async function runSync() {
     const { signal } = pass;
     let changed = false;
     try {
-        const { backups: remote, tombstones, edits, customEntries } = await readRemote(cloud, signal);
+        const { backups: remote, tombstones, edits, customEntries, exclusionsFile, inCloud } = await readRemote(cloud, signal);
         const local = await scanLocal();
         changed = await syncCustomEntries(cloud, customEntries);
+        changed = await syncExclusions(cloud, exclusionsFile) || changed;
         signal.throwIfAborted();
         const settings = getSettings();
 
-        // A game kept out of sync is left exactly as it is on both sides
-        const excluded = new Set(settings.cloudExcludedGames);
+        // A game kept out of sync is left as it is on this device, and leaves the cloud
+        const excluded = excludedGames();
         const synced = (map) => new Map([...map].filter(([id]) => !excluded.has(id.split('/')[0])));
 
-        const actions = makePlan({
-            local: synced(local), remote: synced(remote), tombstones: synced(tombstones), edits: synced(edits),
-            deletions: getState().deletions.filter(deletion => !excluded.has(deletion.id.split('/')[0])),
-            // Never more than the local limit, or a kept backup would be pruned here and fetched again
-            limit: Math.max(1, Math.min(Number(settings.cloudBackupsPerGame) || 1, Number(settings.maxBackups) || 1)),
-        });
+        const actions = [
+            ...makePlan({
+                local: synced(local), remote: synced(remote), tombstones: synced(tombstones), edits: synced(edits),
+                deletions: getState().deletions,
+                // Never more than the local limit, or a kept backup would be pruned here and fetched again
+                limit: Math.max(1, Math.min(Number(settings.cloudBackupsPerGame) || 1, Number(settings.maxBackups) || 1)),
+            }),
+            ...leavePlan({ local, remote, tombstones, excluded, inCloud }),
+        ];
         const result = await carryOut(cloud, actions, local, remote, signal);
         changed = changed || result.changed;
 
@@ -705,7 +800,7 @@ async function refreshOffers(storeChanged = false) {
     const found = [];
 
     if (isConnected() && device) {
-        const excluded = new Set(getSettings().cloudExcludedGames);
+        const excluded = excludedGames();
         for (const [wikiId, head] of newestCurrent(await scanLocal())) {
             const game = getState().games[wikiId] || {};
             if (excluded.has(wikiId)) continue;
@@ -741,6 +836,7 @@ function start(onChange) {
 }
 
 module.exports = {
+    CONNECTORS,
     start,
     connect,
     cancelConnect: () => CONNECTORS.googleDrive.cancelSignIn(),
@@ -758,5 +854,7 @@ module.exports = {
     refreshOffers,
     dismissOffer,
     backupDeleted,
+    setExcluded,
     makePlan,
+    leavePlan,
 };

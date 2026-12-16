@@ -1,6 +1,7 @@
 const { app, net, safeStorage, shell } = require('electron');
 
 const crypto = require('crypto');
+const fs = require('fs');
 const fsOriginal = require('original-fs');
 const http = require('http');
 const path = require('path');
@@ -89,165 +90,174 @@ async function tokenRequest(parameters) {
     return body;
 }
 
-// Opens the browser and waits for Google to send it back to a listener on this machine.
-// With pick, Google also has the user choose a folder there, which the app may then use.
-async function signIn({ pick = false, account } = {}) {
-    if (pendingSignIn) pendingSignIn();  // one browser round trip at a time
+// One trip to the browser at a time: a listener on this machine waits for it to come back,
+// until it answers, the user cancels in the app, or the time is up
+function browserTrip(answer, open) {
+    if (pendingSignIn) pendingSignIn();
 
+    return new Promise((resolve, reject) => {
+        const ending = (settle) => (value) => {
+            clearTimeout(timer);
+            pendingSignIn = null;
+            server.close();
+            settle(value);
+        };
+        const server = http.createServer((req, res) => answer(new URL(req.url, 'http://localhost'), res, ending(resolve), ending(reject)));
+        const timer = setTimeout(() => ending(reject)(new Error(i18next.t('cloud.sign_in_timeout'))), SIGN_IN_TIMEOUT);
+        pendingSignIn = () => ending(reject)(new Error(i18next.t('cloud.sign_in_cancelled')));
+
+        server.on('error', reject);
+        server.listen(0, '127.0.0.1', () => open(server.address().port));
+    });
+}
+
+const HTML = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'close' };
+
+let logo = '';
+try {
+    logo = fs.readFileSync(path.join(__dirname, '../assets/logo.svg')).toString('base64');
+} catch { }
+
+// Every page the browser shows for the app looks the same: its name, a mark for how things stand,
+// a line saying so and a quieter one below. A script on the page changes them through show().
+const MARKS = {
+    working: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="40 100"/>',
+    done: '<circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+    stopped: '<circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12 6.8v6.4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1.3" fill="#fff"/>',
+};
+
+function page({ state, title, detail = '', script = '' }) {
+    return `<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>${ROOT_NAME}</title>
+<style>
+    :root { --page: #f3f4f6; --card: #fff; --line: #e5e7eb; --text: #111827; --quiet: #6b7280; --working: #1d4ed8; --done: #16a34a; --stopped: #d97706; }
+    @media (prefers-color-scheme: dark) {
+        :root { --page: #111827; --card: #1f2937; --line: #374151; --text: #f9fafb; --quiet: #9ca3af; --working: #3b82f6; --done: #22c55e; --stopped: #f59e0b; }
+    }
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: var(--page); color: var(--text); font-family: system-ui, "Segoe UI", sans-serif; }
+    main { box-sizing: border-box; width: min(32rem, 100vw - 2rem); padding: 2rem 2rem 2.25rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--card); text-align: center; }
+    header { display: flex; align-items: center; justify-content: center; gap: .6rem; margin-bottom: 1.75rem; color: var(--quiet); font-size: .95rem; font-weight: 600; }
+    header img { width: 1.5rem; height: 1.5rem; }
+    svg { display: none; width: 3.25rem; height: 3.25rem; margin: 0 auto 1.1rem; }
+    main[data-state="working"] .working { display: block; color: var(--working); animation: turn .9s linear infinite; }
+    main[data-state="done"] .done { display: block; color: var(--done); }
+    main[data-state="stopped"] .stopped { display: block; color: var(--stopped); }
+    h1 { margin: 0; font-size: 1.2rem; font-weight: 600; }
+    p { min-height: 1.4em; margin: .6rem 0 0; color: var(--quiet); font-size: .95rem; }
+    @keyframes turn { to { transform: rotate(360deg); } }
+</style>
+<main data-state="${state}">
+    <header>${logo && `<img src="data:image/svg+xml;base64,${logo}" alt="">`}${ROOT_NAME}</header>
+    ${Object.entries(MARKS).map(([name, shape]) => `<svg class="${name}" viewBox="0 0 24 24">${shape}</svg>`).join('')}
+    <h1 id="title">${title}</h1>
+    <p id="detail">${detail}</p>
+</main>
+${script && `<script>
+const show = (state, title, detail) => {
+    document.querySelector('main').dataset.state = state;
+    document.getElementById('title').textContent = title;
+    document.getElementById('detail').textContent = detail || '';
+};
+${script}
+</script>`}`;
+}
+
+async function signIn() {
     const verifier = base64Url(crypto.randomBytes(48));
     const state = base64Url(crypto.randomBytes(16));
 
     let redirectUri;
-    const answer = await new Promise((resolve, reject) => {
-        const server = http.createServer((req, res) => {
-            const url = new URL(req.url, 'http://127.0.0.1');
-            const code = url.searchParams.get('code');
-            const returned = url.searchParams.get('state');
-            // Google does not promise to return the state after a pick; PKCE still ties the code to this request
-            const ours = returned === state || (pick && returned === null && Boolean(code || url.searchParams.get('error')));
-            if (!ours) {
-                res.writeHead(400).end();
-                return;
-            }
-
-            const picked = (url.searchParams.get('picked_file_ids') || '').split(',').filter(Boolean);
-            const message = !code ? 'cloud.sign_in_cancelled' : !pick ? 'cloud.sign_in_done' : picked.length > 0 ? 'cloud.folder_picked' : 'cloud.no_folder_chosen';
-            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-            res.end(`<!DOCTYPE html><meta charset="utf-8"><title>${ROOT_NAME}</title><body style="font-family:sans-serif;text-align:center;margin-top:20vh">`
-                + `<h2>${i18next.t(message)}</h2>`);
-            finish();
-            code ? resolve({ code, picked }) : reject(new Error(url.searchParams.get('error') || 'access_denied'));
-        });
-        const timer = setTimeout(() => {
-            finish();
-            reject(new Error(i18next.t('cloud.sign_in_timeout')));
-        }, SIGN_IN_TIMEOUT);
-        const finish = () => {
-            clearTimeout(timer);
-            pendingSignIn = null;
-            server.close();
-        };
-        pendingSignIn = () => {
-            finish();
-            reject(new Error(i18next.t('cloud.sign_in_cancelled')));
-        };
-
-        server.on('error', reject);
-        server.listen(0, '127.0.0.1', () => {
-            redirectUri = `http://127.0.0.1:${server.address().port}`;
-            const parameters = new URLSearchParams({
-                client_id: client.id,
-                redirect_uri: redirectUri,
-                response_type: 'code',
-                scope: SCOPE,
-                state,
-                code_challenge: base64Url(crypto.createHash('sha256').update(verifier).digest()),
-                code_challenge_method: 'S256',
-                ...(pick && {
-                    prompt: 'consent',
-                    access_type: 'offline',
-                    trigger_onepick: 'true',
-                    allow_folder_selection: 'true',
-                    // Without it a click only opens a folder; choosing several is what gives the picker a confirm step
-                    allow_multiple: 'true',
-                    mimetypes: FOLDER_TYPE,
-                    ...(account && { login_hint: account }),
-                }),
-            });
-            shell.openExternal(`${endpoints.auth}?${parameters}`);
-        });
-    });
-
-    const granted = await tokenRequest({ grant_type: 'authorization_code', code: answer.code, code_verifier: verifier, redirect_uri: redirectUri });
-    return {
-        tokens: { refresh: granted.refresh_token, access: granted.access_token, expires: Date.now() + granted.expires_in * 1000 },
-        picked: answer.picked,
-    };
-}
-
-// TRIAL: Google's picker for websites, on a page served from this machine and opened in the browser.
-// It runs on the sign-in the app already holds, so nobody is asked to consent again.
-function webPick(accessToken) {
-    const secret = base64Url(crypto.randomBytes(16));
-    // The Drive "app id" is the Cloud project's number, which is how every client id of the project begins
-    const config = { token: accessToken, key: GOOGLE_DRIVE_API_KEY, appId: client.id.split('-')[0] };
-    const page = `<!DOCTYPE html><meta charset="utf-8"><title>${ROOT_NAME}</title>
-<body style="font-family:sans-serif;text-align:center;margin-top:12vh">
-<h2 id="status">Loading Google's folder picker...</h2>
-<pre id="detail" style="color:#b00020;white-space:pre-wrap"></pre>
-<script>
-const config = ${JSON.stringify(config)};
-const say = (text, detail) => { document.getElementById('status').textContent = text; document.getElementById('detail').textContent = detail || ''; };
-const done = (answer) => fetch(location.pathname + '/done?' + new URLSearchParams(answer));
-window.onerror = (message) => say('The picker could not start', String(message));
-function start() {
-    gapi.load('picker', () => {
-        try {
-            const FOLDER = 'application/vnd.google-apps.folder';
-            // Two views to compare: My Drive as a tree, and every folder in one list
-            const tree = new google.picker.DocsView(google.picker.ViewId.DOCS).setParent('root').setIncludeFolders(true)
-                .setSelectFolderEnabled(true).setMimeTypes(FOLDER).setMode(google.picker.DocsViewMode.LIST);
-            const flat = new google.picker.DocsView(google.picker.ViewId.FOLDERS).setSelectFolderEnabled(true).setMode(google.picker.DocsViewMode.LIST);
-            const builder = new google.picker.PickerBuilder().addView(tree).addView(flat)
-                .setOAuthToken(config.token).setAppId(config.appId).setTitle('Choose a folder for Game Save Manager')
-                .setCallback((data) => {
-                    const action = data[google.picker.Response.ACTION];
-                    if (action === google.picker.Action.PICKED) {
-                        const folder = data[google.picker.Response.DOCUMENTS][0];
-                        done({ id: folder[google.picker.Document.ID] });
-                        say('Folder chosen: ' + folder[google.picker.Document.NAME] + '. You can close this tab and return to Game Save Manager.');
-                    } else if (action === google.picker.Action.CANCEL) {
-                        done({ error: 'cancelled' });
-                        say('Nothing was chosen. You can close this tab.');
-                    }
-                });
-            if (config.key) builder.setDeveloperKey(config.key);
-            builder.build().setVisible(true);
-            say(config.key ? '' : 'Running without an API key');
-        } catch (error) {
-            say('The picker could not start', error.stack || String(error));
+    const code = await browserTrip((url, res, resolve, reject) => {
+        if (url.searchParams.get('state') !== state) {
+            res.writeHead(400).end();
+            return;
         }
+
+        const granted = url.searchParams.get('code');
+        res.writeHead(200, HTML).end(page({
+            state: granted ? 'done' : 'stopped',
+            title: i18next.t(granted ? 'cloud.sign_in_done' : 'cloud.sign_in_cancelled'),
+            detail: i18next.t('cloud.close_tab'),
+        }));
+        granted ? resolve(granted) : reject(new Error(url.searchParams.get('error') || 'access_denied'));
+    }, (port) => {
+        redirectUri = `http://127.0.0.1:${port}`;
+        shell.openExternal(`${endpoints.auth}?${new URLSearchParams({
+            client_id: client.id,
+            redirect_uri: redirectUri,
+            response_type: 'code',
+            scope: SCOPE,
+            state,
+            code_challenge: base64Url(crypto.createHash('sha256').update(verifier).digest()),
+            code_challenge_method: 'S256',
+        })}`);
     });
+
+    const granted = await tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri });
+    return { refresh: granted.refresh_token, access: granted.access_token, expires: Date.now() + granted.expires_in * 1000 };
 }
-</script>
-<script async defer src="https://apis.google.com/js/api.js" onload="start()" onerror="say('Could not load Google\\'s picker script')"></script>`;
 
-    if (pendingSignIn) pendingSignIn();
-    return new Promise((resolve, reject) => {
-        const server = http.createServer((req, res) => {
-            const url = new URL(req.url, 'http://localhost');
-            if (url.pathname === `/${secret}`) {
-                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(page);
-            } else if (url.pathname === `/${secret}/done`) {
-                res.writeHead(204).end();
-                finish();
-                url.searchParams.get('id') ? resolve(url.searchParams.get('id')) : reject(new Error(i18next.t('cloud.no_folder_chosen')));
-            } else {
-                res.writeHead(404).end();
-            }
-        });
-        const timer = setTimeout(() => {
-            finish();
-            reject(new Error(i18next.t('cloud.sign_in_timeout')));
-        }, SIGN_IN_TIMEOUT);
-        const finish = () => {
-            clearTimeout(timer);
-            pendingSignIn = null;
-            server.close();
-        };
-        pendingSignIn = () => {
-            finish();
-            reject(new Error(i18next.t('cloud.sign_in_cancelled')));
-        };
+// Google's folder picker, on a page served from this machine and opened in the browser. It runs on
+// the sign-in the app already holds, and the folder picked there becomes one the app may use.
+function pickFolder(accessToken) {
+    const settings = {
+        token: accessToken,
+        key: GOOGLE_DRIVE_API_KEY,
+        // The Drive "app id" is the Cloud project's number, which every client id of the project begins with
+        appId: client.id.split('-')[0],
+        locale: (i18next.language || 'en').replace('_', '-'),
+        title: i18next.t('cloud.picker_title'),
+        picked: i18next.t('cloud.folder_picked'),
+        none: i18next.t('cloud.no_folder_chosen'),
+        failed: i18next.t('cloud.picker_failed'),
+        close: i18next.t('cloud.close_tab'),
+    };
+    const picker = page({
+        state: 'working',
+        title: i18next.t('cloud.picker_loading'),
+        script: `const settings = ${JSON.stringify(settings).replace(/</g, '\\u003c')};
+// Tells the app, which is waiting, how it ended
+const finish = (answer, state, title) => { fetch(location.pathname + '/done?' + new URLSearchParams(answer)); show(state, title, settings.close); };
+const start = () => gapi.load('picker', () => {
+    try {
+        // My Drive as a list of folders; one click selects a folder, a double click opens it
+        const view = new google.picker.DocsView(google.picker.ViewId.DOCS).setParent('root').setIncludeFolders(true)
+            .setSelectFolderEnabled(true).setMimeTypes('${FOLDER_TYPE}').setMode(google.picker.DocsViewMode.LIST);
+        const builder = new google.picker.PickerBuilder().addView(view)
+            .setOAuthToken(settings.token).setAppId(settings.appId).setLocale(settings.locale).setTitle(settings.title)
+            .setCallback((data) => {
+                const action = data[google.picker.Response.ACTION];
+                if (action === google.picker.Action.PICKED) {
+                    finish({ id: data[google.picker.Response.DOCUMENTS][0][google.picker.Document.ID] }, 'done', settings.picked);
+                } else if (action === google.picker.Action.CANCEL) {
+                    finish({ error: 'none' }, 'stopped', settings.none);
+                }
+            });
+        if (settings.key) builder.setDeveloperKey(settings.key);
+        builder.build().setVisible(true);
+        show('working', settings.title);
+    } catch (error) {
+        finish({ error: 'failed' }, 'stopped', settings.failed);
+    }
+});`,
+    }) + `<script async defer src="https://apis.google.com/js/api.js" onload="start()" onerror="finish({ error: 'failed' }, 'stopped', settings.failed)"></script>`;
 
-        server.on('error', reject);
-        server.listen(0, '127.0.0.1', () => {
-            const address = `http://localhost:${server.address().port}/${secret}`;
-            console.log(`Web picker trial: page served on port ${server.address().port}, API key ${GOOGLE_DRIVE_API_KEY ? 'set' : 'not set'}, app id ${config.appId}`);
-            shell.openExternal(address);
-        });
-    });
+    // Only the tab opened here knows the page's address
+    const secret = base64Url(crypto.randomBytes(16));
+    return browserTrip((url, res, resolve, reject) => {
+        if (url.pathname === `/${secret}`) {
+            res.writeHead(200, HTML).end(picker);
+        } else if (url.pathname === `/${secret}/done`) {
+            res.writeHead(204, { Connection: 'close' }).end();
+            const id = url.searchParams.get('id');
+            id ? resolve(id) : reject(new Error(i18next.t(url.searchParams.get('error') === 'failed' ? 'cloud.picker_failed' : 'cloud.no_folder_chosen')));
+        } else {
+            res.writeHead(404).end();
+        }
+    }, port => shell.openExternal(`http://localhost:${port}/${secret}`));
 }
 
 // ======================================================================
@@ -369,12 +379,16 @@ module.exports = function googleDriveConnector() {
 
         index = new Map();
         const files = new Map();
+        const folders = [];
         for (const entry of entries) {
             const key = keyOf(entry);
             if (!key) continue;
 
             if (entry.mimeType === FOLDER_TYPE) {
-                if (!index.has(key)) index.set(key, { id: entry.id, folder: true });
+                if (!index.has(key)) {
+                    index.set(key, { id: entry.id, folder: true });
+                    folders.push({ key, folder: true });
+                }
                 continue;
             }
             // Drive allows two files of one name in a folder: the later one is the file
@@ -383,7 +397,7 @@ module.exports = function googleDriveConnector() {
             index.set(key, { id: entry.id });
             files.set(key, { key, size: Number(entry.size) || 0, modified, version: entry.md5Checksum || entry.modifiedTime });
         }
-        return [...files.values()];
+        return [...files.values(), ...folders];
     }
 
     async function known(key) {
@@ -469,28 +483,6 @@ module.exports = function googleDriveConnector() {
         return call(`${endpoints.api}/files/${entry.id}?alt=media`, { signal });
     }
 
-    // Google's picker for desktop apps: a sign-in round trip in which the user also picks a folder
-    async function consentPick(account) {
-        const { tokens: fresh, picked } = await signIn({ pick: true, account });
-        if (picked.length === 0) throw new Error(i18next.t('cloud.no_folder_chosen'));
-
-        const previous = tokens;
-        tokens = { ...previous, ...fresh, refresh: fresh.refresh || previous.refresh };
-        try {
-            const about = await json(`${endpoints.api}/about?fields=${encodeURIComponent('user(emailAddress)')}`);
-            if (about.user.emailAddress !== account) {
-                // Signed in as someone else in the browser: that Drive is not the one in sync
-                if (fresh.refresh) request(`${endpoints.revoke}?token=${encodeURIComponent(fresh.refresh)}`, { method: 'POST' }).catch(() => { });
-                throw new Error(i18next.t('cloud.different_account'));
-            }
-        } catch (error) {
-            tokens = previous;
-            throw error;
-        }
-        saveTokens(tokens);
-        return picked;
-    }
-
     return {
         // interactive opens the browser when nobody is signed in; a background sync never does
         async check({ interactive = false } = {}) {
@@ -498,7 +490,7 @@ module.exports = function googleDriveConnector() {
 
             if (!tokens || !tokens.refresh) {
                 if (!interactive) throw signInRequired();
-                tokens = (await signIn()).tokens;
+                tokens = await signIn();
                 saveTokens(tokens);
             }
             await rootId();
@@ -508,27 +500,19 @@ module.exports = function googleDriveConnector() {
 
         // Moves the app's folder, contents and all, into a folder the user picks in the browser,
         // or back to the top of the Drive, which Google's picker cannot offer
-        async chooseFolder(account, { top = false, web = false } = {}) {
+        async chooseFolder({ top = false } = {}) {
             const root = await rootId();
-            if (top) {
-                const atTop = (await folders(`${MARKED} and 'root' in parents`)).some(folder => folder.id === root);
-                if (!atTop) {
-                    const { parents = [] } = await json(`${endpoints.api}/files/${root}?fields=parents`);
-                    await update(root, { addParents: 'root', removeParents: parents.join(',') });
-                }
-                await list();
-                return;
-            }
-
-            const picked = web ? [await webPick(await accessToken())] : await consentPick(account);
+            const target = top ? 'root' : await pickFolder(await accessToken());
 
             if (!index) await list();
-            if (picked[0] === root || [...index.values()].some(entry => entry.id === picked[0])) {
+            if (target === root || [...index.values()].some(entry => entry.id === target)) {
                 throw new Error(i18next.t('cloud.folder_inside_itself'));
             }
+            // "root" is a name for the top of the Drive: its own id is not given to the app, so it is asked what is there
+            const there = top && (await folders(`${MARKED} and 'root' in parents`)).some(folder => folder.id === root);
             const { parents = [] } = await json(`${endpoints.api}/files/${root}?fields=parents`);
-            if (!parents.includes(picked[0])) {
-                await update(root, { addParents: picked[0], removeParents: parents.join(',') });
+            if (!there && !parents.includes(target)) {
+                await update(root, { addParents: target, removeParents: parents.join(',') });
             }
             await list();
         },
@@ -601,7 +585,6 @@ module.exports = function googleDriveConnector() {
     };
 };
 
-module.exports.available = () => Boolean(client.id);
 module.exports.cancelSignIn = () => {
     if (pendingSignIn) pendingSignIn();
 };
