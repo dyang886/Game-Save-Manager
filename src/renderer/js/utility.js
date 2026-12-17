@@ -23,6 +23,26 @@ window.api.receive('update-progress', (progressId, progressTitle, percentage) =>
 // ======================================================================
 // Translations and theme
 // ======================================================================
+// Cached per name
+const svgCache = new Map();
+export async function getSvgs(names) {
+    const missing = names.filter(name => !svgCache.has(name));
+    if (missing.length > 0) {
+        for (const [name, svg] of Object.entries(await window.api.invoke('get-svgs', missing))) svgCache.set(name, svg);
+    }
+    return Object.fromEntries(names.map(name => [name, svgCache.get(name)]));
+}
+
+// As an image, so its ids cannot clash with another inline SVG's
+export async function svgImage(name) {
+    const svg = (await getSvgs([name]))[name];
+    return svg ? `data:image/svg+xml,${encodeURIComponent(svg)}` : '';
+}
+
+export async function showSvgImages(container) {
+    await Promise.all([...container.querySelectorAll('img[data-svg]')].map(async (image) => { image.src = await svgImage(image.dataset.svg); }));
+}
+
 export async function updateTranslations(container) {
     container.querySelectorAll("[data-i18n]").forEach(async (el) => {
         const key = el.getAttribute("data-i18n");
@@ -71,23 +91,19 @@ export async function showAlert(type, message, modalContent) {
         modal: 'text-red-800 bg-red-50 dark:bg-gray-800 dark:text-red-400',
     };
 
-    const iconPaths = {
-        info: 'M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z',
-        error: 'M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z',
-        success: 'M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z',
-        warning: 'M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z',
-        modal: 'M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z',
+    const icons = {
+        info: 'fa-circle-info',
+        error: 'fa-circle-xmark',
+        success: 'fa-circle-check',
+        warning: 'fa-triangle-exclamation',
+        modal: 'fa-circle-xmark',
     };
 
     const alertElement = document.createElement('div');
     alertElement.className = `flex ml-auto max-w-max items-center p-4 mb-2 rounded-lg ${alertClasses[type]} animate-fadeInShift`;
 
     alertElement.innerHTML = `
-        <svg class="shrink-0 w-4 h-4" aria-hidden="true" fill="currentColor"
-            viewBox="0 0 20 20">
-            <path
-                d="${iconPaths[type]}" />
-        </svg>
+        <i class="fa-solid ${icons[type]} shrink-0" aria-hidden="true"></i>
         <span class="sr-only">${type.charAt(0).toUpperCase() + type.slice(1)}</span>
         <div class="ms-3 text-sm font-medium">
             <span class="text-content">${message}</span>
@@ -111,11 +127,7 @@ export async function showAlert(type, message, modalContent) {
                 class="ms-auto -mx-1.5 -my-1.5 rounded-lg p-1.5 inline-flex items-center justify-center h-8 w-8 hover:bg-opacity-75"
                 aria-label="Close">
                 <span class="sr-only">Close</span>
-                <svg class="w-3 h-3" aria-hidden="true" fill="none"
-                    viewBox="0 0 14 14">
-                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6" />
-                </svg>
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
         `;
 
@@ -399,7 +411,7 @@ export function updateProgress(progressId, progressTitle, percentage) {
 // ======================================================================
 // Inputs and guards
 // ======================================================================
-// A backup's time as recorded in UTC, shown in this device's local time
+// The recorded UTC time, in local time
 export function formatBackupTime(time) {
     const date = new Date(time);
     const pad = (number) => String(number).padStart(2, '0');

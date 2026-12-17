@@ -1,5 +1,5 @@
-import { showAlert, operationStartCheck, wrapNumberInput, updateTranslations } from './utility.js';
-import { cloudStatusText } from './cloudSync.js';
+import { showAlert, operationStartCheck, wrapNumberInput, updateTranslations, showSvgImages } from './utility.js';
+import { cloudStatusText, serviceLogo } from './cloudSync.js';
 
 const NAV_ACTIVE = ['bg-blue-700', 'text-white', 'dark:bg-blue-600'];
 const NAV_INACTIVE = ['text-gray-700', 'hover:bg-gray-100', 'dark:text-gray-300', 'dark:hover:bg-gray-600'];
@@ -16,7 +16,7 @@ const ACCOUNT_LABELS = {
 const element = (id) => document.getElementById(`settings-${id}`);
 
 let cloudState = null;
-let folderChange = null;  // the card row to show while the backups folder is being moved
+let folderChange = null;  // card row shown while the folder moves
 
 window.api.receive('open-settings-modal', () => {
     showSettingsModal();
@@ -32,6 +32,7 @@ window.addEventListener('gsm-cloud-state', (event) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+    showSvgImages(document.getElementById('modal-settings'));
     wrapNumberInput(element('max-backups'));
     wrapNumberInput(element('cloud-backups-per-game'));
 
@@ -69,24 +70,24 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    element('cloud-storage').addEventListener('change', (event) => selectStorage(event.target.value));
+    storageChoices().forEach((choice) => choice.addEventListener('click', () => selectStorage(choice.dataset.storage)));
 
-    element('cloud-google-sign-in').addEventListener('click', async () => {
-        // The browser takes over from here; the main process waits for Google to send it back
-        setWaitingForGoogle(true);
-        const error = await window.api.invoke('cloud-connect', 'googleDrive');
-        setWaitingForGoogle(false);
+    document.querySelectorAll('[data-cloud-sign-in]').forEach((button) => button.addEventListener('click', async () => {
+        // Resolves once the browser sign-in finishes
+        setWaitingForSignIn(true);
+        const error = await window.api.invoke('cloud-connect', button.dataset.cloudSignIn);
+        setWaitingForSignIn(false);
         if (error) {
             showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
         }
-    });
+    }));
 
-    element('cloud-google-cancel').addEventListener('click', () => window.api.send('cloud-cancel-connect'));
+    element('cloud-sign-in-cancel').addEventListener('click', () => window.api.send('cloud-cancel-connect'));
     element('cloud-disconnect').addEventListener('click', () => window.api.invoke('cloud-disconnect'));
     element('cloud-open-folder').addEventListener('click', () => window.api.send('cloud-open-folder'));
     element('cloud-choose-cancel').addEventListener('click', () => window.api.send('cloud-cancel-connect'));
 
-    element('cloud-change-folder').addEventListener('click', () => showCloudRow('destination'));
+    element('cloud-change-folder').addEventListener('click', () => (cloudState.pickerHasTop ? changeFolder(false) : showCloudRow('destination')));
     element('cloud-destination-cancel').addEventListener('click', () => showCloudRow('actions'));
     element('cloud-folder-top').addEventListener('click', () => changeFolder(true));
     element('cloud-folder-pick').addEventListener('click', () => changeFolder(false));
@@ -120,15 +121,18 @@ function selectSection(name) {
     });
 }
 
-function selectStorage(storage) {
-    element('cloud-storage').value = storage;
-    document.querySelectorAll('[data-cloud-storage]').forEach((block) => {
-        block.classList.toggle('hidden', block.dataset.cloudStorage !== storage);
+const storageChoices = () => [...document.querySelectorAll('#settings-cloud-storage [data-storage]')];
+const chosenStorage = () => (storageChoices().find(choice => choice.getAttribute('aria-checked') === 'true') || storageChoices()[0]).dataset.storage;
+
+// Only the chosen storage's sign-in button, none while signing in
+function selectStorage(storage, waiting = false) {
+    storageChoices().forEach(choice => choice.setAttribute('aria-checked', String(choice.dataset.storage === storage)));
+    document.querySelectorAll('[data-cloud-sign-in]').forEach((button) => {
+        button.classList.toggle('hidden', waiting || button.dataset.cloudSignIn !== storage);
     });
 }
 
-// The connected card shows one row at a time: its buttons, where the folder should go,
-// the wait for the browser, or the wait for the move
+// The connected card shows one of these rows at a time
 function showCloudRow(name) {
     for (const row of ['actions', 'destination', 'choosing', 'moving']) {
         element(`cloud-${row}`).classList.toggle('hidden', row !== name);
@@ -137,7 +141,6 @@ function showCloudRow(name) {
 }
 
 async function changeFolder(top) {
-    // As with signing in, the browser takes over until a folder is picked there
     folderChange = top ? 'moving' : 'choosing';
     showCloudRow(folderChange);
     const error = await window.api.invoke('cloud-choose-folder', { top });
@@ -153,23 +156,21 @@ async function changeFolder(top) {
     }
 }
 
-// The parent shows only when it is a folder the user picked for the app
 const locationText = (location) => (location.parent ? `${location.parent} / ${location.name}` : location.name);
 
-function setWaitingForGoogle(waiting) {
-    element('cloud-google-sign-in').classList.toggle('hidden', waiting);
-    element('cloud-google-waiting').classList.toggle('hidden', !waiting);
-    element('cloud-google-waiting').classList.toggle('flex', waiting);
-    element('cloud-storage').disabled = waiting;
+function setWaitingForSignIn(waiting) {
+    selectStorage(chosenStorage(), waiting);
+    element('cloud-waiting').classList.toggle('hidden', !waiting);
+    element('cloud-waiting').classList.toggle('flex', waiting);
+    storageChoices().forEach((choice) => { choice.disabled = waiting; });
 }
 
-// While connected, sync shows where it points and how it is doing; otherwise where to connect
 async function renderCloud() {
     const connected = Boolean(cloudState && cloudState.connector);
     element('cloud-setup').classList.toggle('hidden', connected);
     element('cloud-connected').classList.toggle('hidden', !connected);
 
-    // Synced backups are always zips, whatever the option says
+    // Synced backups are always zips
     const zipOption = element('archive-backups');
     if (connected !== zipOption.disabled) {
         zipOption.disabled = connected;
@@ -179,17 +180,19 @@ async function renderCloud() {
 
     if (connected) {
         const plain = { interpolation: { escapeValue: false } };
-        const target = await window.i18n.translate('cloud.google_target', { account: cloudState.account, ...plain });
+        const storage = await window.i18n.translate(`cloud.storage_${cloudState.connector}`);
+        element('cloud-logo').src = await serviceLogo(cloudState.connector);
+        const target = cloudState.account ? await window.i18n.translate('cloud.target', { storage, account: cloudState.account, ...plain }) : storage;
         element('cloud-target').textContent = await window.i18n.translate('cloud.connected_to', { target, ...plain });
         element('cloud-status').textContent = await cloudStatusText(cloudState);
         element('cloud-status').classList.toggle('text-red-500', Boolean(cloudState.error) && cloudState.phase !== 'syncing');
 
         const { location } = cloudState;
         element('cloud-open-folder').classList.toggle('hidden', !location);
-        element('cloud-change-folder').classList.toggle('hidden', !location);
+        element('cloud-change-folder').classList.toggle('hidden', !cloudState.canChooseFolder);
         if (location) {
             element('cloud-location').textContent = locationText(location);
-            element('cloud-open-folder').title = await window.i18n.translate('cloud.open_in_drive');
+            element('cloud-open-folder').title = await window.i18n.translate('cloud.open_in_storage', { storage, ...plain });
         }
     }
 }
@@ -256,10 +259,10 @@ async function showSettingsModal(section = 'general') {
         settings.gameInstalls.forEach(addGameInstallPath);
     }
 
-    setWaitingForGoogle(false);
     showCloudRow(folderChange || 'actions');
-    const offered = [...element('cloud-storage').options].map(option => option.value);
+    const offered = storageChoices().map(choice => choice.dataset.storage);
     selectStorage(offered.includes(settings.cloudConnector) ? settings.cloudConnector : offered[0]);
+    setWaitingForSignIn(false);
     await renderCloud();
     selectSection(section);
     modal.classList.add('flex');
@@ -305,7 +308,7 @@ async function saveSettings() {
         settingsUpdates.gameInstalls = gameInstallPaths;
     }
 
-    // Held on by cloud sync, the option says nothing about what the user chose
+    // Forced on by cloud sync: keep the user's own choice
     if (!element('archive-backups').disabled) {
         settingsUpdates.archiveBackups = element('archive-backups').checked;
         element('archive-backups').dataset.saved = String(settingsUpdates.archiveBackups);

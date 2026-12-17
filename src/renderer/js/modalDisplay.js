@@ -96,7 +96,7 @@ export async function showManageBackupsModal(wikiId) {
     const browseLocalSaveLabel = await window.i18n.translate('main.browse_local_save');
     const deleteLocalSaveLabel = await window.i18n.translate('main.delete_local_save');
 
-    // Under the date: which device a backup came from, or that it was kept before a cloud restore
+    // Origin: the device, or kept before a cloud restore
     const cloudState = await window.api.invoke('cloud-state');
     const keptBeforeRestoreLabel = await window.i18n.translate('cloud.kept_before_restore');
     const fromDeviceLabels = new Map();
@@ -122,7 +122,7 @@ export async function showManageBackupsModal(wikiId) {
 
             const originLabel = backup.sidelined ? keptBeforeRestoreLabel : (backup.device && fromDeviceLabels.get(backup.device.name)) || '';
             const origin = originLabel
-                ? `<div class="mt-1 text-xs font-normal text-gray-500 dark:text-gray-400"><i class="fa-solid fa-cloud mr-1"></i>${originLabel}</div>`
+                ? `<div class="mt-1 text-xs font-normal text-gray-500 dark:text-gray-400"><i class="fa-solid ${backup.sidelined ? 'fa-clock-rotate-left' : 'fa-laptop pro-laptop-arrow-down'} mr-1"></i>${originLabel}</div>`
                 : '';
 
             // A permanent backup with a custom name shows it above the date
@@ -195,11 +195,11 @@ export async function showManageBackupsModal(wikiId) {
 
             <div class="flex gap-3">
                 <button type="button" id="modal-browse-local-save" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 dark:bg-gray-700 dark:text-white dark:border-gray-600 dark:hover:bg-gray-600">
-                    <i class="fa-solid fa-folder-tree mr-2"></i>
+                    <i class="fa-solid fa-folder-open mr-2"></i>
                     ${browseLocalSaveLabel}
                 </button>
                 <button type="button" id="modal-delete-local-save" class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-70 dark:bg-red-700 dark:hover:bg-red-600">
-                    <i class="fa-solid fa-trash-can mr-2"></i>
+                    <i class="fa-solid fa-trash mr-2"></i>
                     ${deleteLocalSaveLabel}
                 </button>
             </div>
@@ -479,8 +479,7 @@ export async function showAutoBackupSummary(logs) {
     }
 }
 
-// One game opens its own status and switch. Several games get the settings only: confirming starts
-// auto backup on all of them, replacing what any of them already had.
+// Several games get the settings only; confirming starts auto backup on all, replacing existing ones
 export async function showAutoBackupModal(target) {
     const wikiIds = Array.isArray(target) ? target : [target];
     const wikiId = wikiIds[0];
@@ -514,7 +513,7 @@ export async function showAutoBackupModal(target) {
 
     // Set title
     const autoBackupLabel = await window.i18n.translate('main.auto_backup');
-    modalTitle.innerHTML = `<i class="fa-solid fa-clock-rotate-left mr-2"></i><span class="text-content">${autoBackupLabel}</span>`;
+    modalTitle.innerHTML = `<i class="fa-solid fa-stopwatch pro-timer mr-2"></i><span class="text-content">${autoBackupLabel}</span>`;
 
     // Build content
     const enableLabel = await window.i18n.translate('main.auto_backup_enable');
@@ -607,13 +606,13 @@ export async function showAutoBackupModal(target) {
         wrapNumberInput(intervalInput);
     }
 
-    // Update confirm button text; a start for several games leaves the button disabled
+    // A start for several games leaves the button disabled
     confirmButton.disabled = false;
     if (isActive) {
-        confirmButton.innerHTML = `<span class="text-content">${disableLabel}</span>`;
+        confirmButton.innerHTML = `<i class="fa-solid fa-circle-stop mr-1"></i><span class="text-content">${disableLabel}</span>`;
         confirmButton.className = confirmButton.className.replace(/bg-blue-700 hover:bg-blue-800/, 'bg-red-600 hover:bg-red-700').replace(/dark:bg-blue-600 dark:hover:bg-blue-700/, 'dark:bg-red-700 dark:hover:bg-red-600');
     } else {
-        confirmButton.innerHTML = `<span class="text-content">${enableLabel}</span>`;
+        confirmButton.innerHTML = `<i class="fa-solid fa-stopwatch pro-timer mr-1"></i><span class="text-content">${enableLabel}</span>`;
         confirmButton.className = confirmButton.className.replace(/bg-red-600 hover:bg-red-700/, 'bg-blue-700 hover:bg-blue-800').replace(/dark:bg-red-700 dark:hover:bg-red-600/, 'dark:bg-blue-600 dark:hover:bg-blue-700');
     }
 

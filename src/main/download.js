@@ -7,20 +7,19 @@ const https = require('https');
 const net = require('net');
 const path = require('path');
 
-// A route is a Cloudflare IP the server picked (China only), dialled directly with the link's host still
-// used for TLS, or "dns" for the normal route. Files that serve byte ranges are split over several
-// connections spread across the routes, since from China a single connection is the bottleneck.
+// A route is a server-picked Cloudflare IP (China only), dialled with the link's host for TLS, or "dns".
+// Ranged files use several connections, as one connection is the bottleneck from China.
 
-const RANGE_SIZE = 512 * 1024;  // small, so a slow connection holds up little at the end
+const RANGE_SIZE = 512 * 1024;  // small, so a slow connection delays little
 const MAX_CONNECTIONS = 6;
-const PINNED_CONNECT_TIMEOUT = 5000;  // a dead picked IP fails fast and another route takes over
+const PINNED_CONNECT_TIMEOUT = 5000;  // a dead IP fails fast
 const CONNECT_TIMEOUT = 10000;
 const READ_TIMEOUT = 30000;  // also catches connections dropped silently
-const ROUTE_FAILURES = 2;  // failures without data before a picked IP is dropped
+const ROUTE_FAILURES = 2;  // failures without data before an IP is dropped
 const HEADERS = { 'User-Agent': 'GameSaveManager' };
 const REGION_PATTERN = /^[A-Z0-9]{1,3}$/;  // province code, e.g. JS
 
-let region;  // province of the last download in China, loaded on first use
+let region;  // last seen province in China
 
 
 // ======================================================================
@@ -28,7 +27,7 @@ let region;  // province of the last download in China, loaded on first use
 // ======================================================================
 const edgeRoutesPath = () => path.join(app.getPath('userData'), 'GSM Settings', 'edge_routes.json');
 
-// Up to 3 picked IPs for a link, only if they were picked for its host
+// Up to 3 IPs, only if picked for the link's host
 function edgeRoutes(edges, url) {
     if (!edges || !Array.isArray(edges.ips)) return [];
     try {
@@ -39,7 +38,7 @@ function edgeRoutes(edges, url) {
     return [...new Set(edges.ips.filter((ip) => ip === 'dns' || net.isIPv4(ip)))].slice(0, 3);
 }
 
-// Sent as edgeRegion, so the server can pick routes for the province
+// Sent as edgeRegion for province-specific routes
 function edgeRegion() {
     if (region === undefined) {
         try {
@@ -52,7 +51,7 @@ function edgeRegion() {
     return region;
 }
 
-// Keeps the province from a download's X-Edge-Seen ("CN;JS;140292"); outside China clears it
+// Province from X-Edge-Seen ("CN;JS;140292"); cleared outside China
 function sawEdge(header) {
     const parts = (header || '').split(';');
     if (parts.length !== 3) return;
@@ -72,7 +71,7 @@ function sawEdge(header) {
 // ======================================================================
 // Download
 // ======================================================================
-// Ranges were ignored, or came from different versions of the file: only one stream is safe
+// Ranges ignored or from different file versions: one stream only
 class RangesUnusable extends Error { }
 
 function agentFor(host, route) {
@@ -119,15 +118,15 @@ function fileMd5(filePath) {
     });
 }
 
-// Resolves 'unchanged' when the server answers ifNoneMatch with a 304, else 'downloaded'.
-// The normal route is the last resort. On failure filePath may hold a partial file.
+// Resolves 'unchanged' on a 304 for ifNoneMatch, else 'downloaded'. The normal route is the last resort;
+// on failure filePath may hold a partial file.
 async function downloadFile({ url, routes = [], filePath, ifNoneMatch, onProgress = () => { } }) {
     const host = new URL(url).hostname;
     const picked = routes.length ? routes : ['dns'];
     const fallback = [...new Set([...picked, 'dns'])];
     const dead = new Set();
 
-    // The first response decides how the file is fetched
+    // The first response decides single or ranged
     let first = null;
     let lastError = null;
     for (const route of fallback) {
@@ -161,7 +160,7 @@ async function downloadFile({ url, routes = [], filePath, ifNoneMatch, onProgres
     const servesRanges = res.headers['accept-ranges'] === 'bytes' && !res.headers['content-encoding'];
 
     if (servesRanges && total >= 2 * RANGE_SIZE) {
-        // Every range is fetched on its own, so this body goes unused
+        // Ranges are fetched separately; this body is unused
         res.destroy();
         agent.destroy();
         try {
@@ -214,13 +213,13 @@ async function writeStream(res, filePath, onProgress) {
 }
 
 async function downloadRanges({ url, host, picked, fallback, dead, filePath, total, etag, onProgress }) {
-    // Connections race for ranges rather than owning a fixed share, so a slow one holds nobody up
+    // Connections take ranges from a queue, so a slow one holds nobody up
     const queue = [];
     for (let start = 0; start < total; start += RANGE_SIZE) {
         queue.push({ start, end: Math.min(start + RANGE_SIZE, total) - 1 });
     }
     const rangeCount = queue.length;
-    const maxFailures = rangeCount + 10;  // pooled, so one hopeless range cannot retry forever
+    const maxFailures = rangeCount + 10;  // shared, so one bad range cannot retry forever
     const routeFailures = new Map();
     let downloaded = 0;
     let finished = 0;
@@ -229,7 +228,7 @@ async function downloadRanges({ url, host, picked, fallback, dead, filePath, tot
     let fatal = null;
     let lastError = null;
 
-    // Idle connections wait here for a failed range to come back
+    // Idle connections wait for a failed range to retry
     let waiters = [];
     const settled = () => waiters.splice(0).forEach((wake) => wake());
     const nextSettle = () => new Promise((wake) => waiters.push(wake));
@@ -242,12 +241,12 @@ async function downloadRanges({ url, host, picked, fallback, dead, filePath, tot
         try {
             if (res.statusCode === 200) throw new RangesUnusable(`got 200 for bytes ${start}-${end}`);
             if (res.statusCode !== 206) throw new Error(`HTTP ${res.statusCode} for bytes ${start}-${end}`);
-            // A status code is only a claim, so the bytes must be the ones asked for
+            // Check the range itself, not just the status
             const contentRange = res.headers['content-range'];
             if (contentRange !== `bytes ${start}-${end}/${total}`) {
                 throw new RangesUnusable(`asked for bytes ${start}-${end}/${total}, got '${contentRange}'`);
             }
-            // Edges can briefly hold different versions of a file, and mixing them would corrupt it
+            // Edges may briefly serve different versions; mixing them would corrupt the file
             if (etag && etagOf(res) && etagOf(res) !== etag) {
                 throw new RangesUnusable(`bytes ${start}-${end} came from another version of the file`);
             }
@@ -261,7 +260,7 @@ async function downloadRanges({ url, host, picked, fallback, dead, filePath, tot
                 downloaded += chunk.length;
                 onProgress(downloaded, total);
             }
-            // A short range would otherwise leave a silent hole in the file
+            // A short range would leave a silent hole
             if (position !== end + 1) throw new Error(`bytes ${start}-${end} stopped at ${position}`);
         } catch (error) {
             res.destroy();
@@ -296,14 +295,14 @@ async function downloadRanges({ url, host, picked, fallback, dead, filePath, tot
                     if (error instanceof RangesUnusable) {
                         fatal = error;
                     } else {
-                        // A picked IP failing before any data is dropped instead, so it doesn't use up the tries
+                        // An IP failing before any data is dropped without using up a try
                         if (route === 'dns' || progress.bytes) failures++;
                         if (route !== 'dns' && !progress.bytes) {
                             routeFailures.set(route, (routeFailures.get(route) || 0) + 1);
                             if (routeFailures.get(route) >= ROUTE_FAILURES) dead.add(route);
                         }
 
-                        // What arrived stays written, so the range resumes where it stopped
+                        // Resume from what already arrived
                         range.start += progress.bytes;
                         if (range.start > range.end) {
                             finished++;
@@ -325,7 +324,7 @@ async function downloadRanges({ url, host, picked, fallback, dead, filePath, tot
     }
 
     try {
-        // Pre-allocated, so every range writes straight to its own offset
+        // Pre-allocated so ranges write at their own offsets
         await file.truncate(total);
         const connections = Math.min(MAX_CONNECTIONS, rangeCount);
         await Promise.all(Array.from({ length: connections }, (_, i) => connection(picked[i % picked.length])));

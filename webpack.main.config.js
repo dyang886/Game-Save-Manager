@@ -50,6 +50,12 @@ module.exports = {
                     to: path.resolve(__dirname, 'dist/out/assets'),
                 },
                 {
+                    // Font Awesome icons for the browser pages, which have no icon font
+                    from: 'svgs/solid/{circle-notch,circle-check,circle-exclamation,folder}.svg',
+                    context: path.resolve(__dirname, 'node_modules/@fortawesome/fontawesome-free'),
+                    to: path.resolve(__dirname, 'dist/out/assets/svg/[name][ext]'),
+                },
+                {
                     from: path.resolve(__dirname, 'src/assets_export'),
                     to: path.resolve(__dirname, 'dist/out/assets_export'),
                 },

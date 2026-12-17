@@ -13,7 +13,7 @@ const { pinyin } = require('pinyin');
 const {
     createMainWindow, showMainWindow, getMainWin, getStatus, updateStatus, checkAppUpdate, exportBackups,
     importBackups, browseLocalSave, deleteLocalSave, readJsonFile, writeJsonFile, backupTime, formatBackupTime,
-    osKeyMap, loadSettings, saveSettings, getSettings,
+    osKeyMap, loadSettings, saveSettings, getSettings, readSvg,
     moveFilesWithProgress, getCurrentVersion, getLatestVersion, updateApp,
     startVersionPing, stopVersionPing
 } = require('./global');
@@ -57,7 +57,7 @@ if (!gotTheLock) {
             ipcMain.emit('notification-action', null, action);
         }
         else {
-            // Launching the app again brings back a window hidden in the tray
+            // A second launch shows the window hidden in the tray
             showMainWindow();
         }
     });
@@ -351,18 +351,8 @@ ipcMain.handle('get-uuid', () => {
 // Table data
 // ======================================================================
 
-ipcMain.handle('get-icon-map', async () => {
-    return {
-        'Custom': fs.readFileSync(path.join(__dirname, '../assets/custom.svg'), 'utf-8'),
-        'Steam': fs.readFileSync(path.join(__dirname, '../assets/steam.svg'), 'utf-8'),
-        'Ubisoft': fs.readFileSync(path.join(__dirname, '../assets/ubisoft.svg'), 'utf-8'),
-        'EA': fs.readFileSync(path.join(__dirname, '../assets/ea.svg'), 'utf-8'),
-        'Epic': fs.readFileSync(path.join(__dirname, '../assets/epic.svg'), 'utf-8'),
-        'GOG': fs.readFileSync(path.join(__dirname, '../assets/gog.svg'), 'utf-8'),
-        'Xbox': fs.readFileSync(path.join(__dirname, '../assets/xbox.svg'), 'utf-8'),
-        'Blizzard': fs.readFileSync(path.join(__dirname, '../assets/battlenet.svg'), 'utf-8'),
-    };
-});
+// The only way windows get SVGs
+ipcMain.handle('get-svgs', (event, names, options) => Object.fromEntries(names.map(name => [name, readSvg(name, options)])));
 
 ipcMain.handle('fetch-backup-table-data', async (event, ignoreUninstalled, wikiId = null) => {
     const { games, errors } = await getGameDataFromDB(ignoreUninstalled, wikiId);
@@ -476,7 +466,7 @@ ipcMain.handle('cloud-state', () => cloudSync.publicState());
 ipcMain.handle('cloud-connect', async (event, connectorId) => {
     try {
         await cloudSync.connect(connectorId);
-        // Signing in happened in the browser: come back to the front
+        // Back to the front after the browser sign-in
         showMainWindow();
         return null;
     } catch (error) {
@@ -513,7 +503,7 @@ ipcMain.on('cloud-sync-now', () => {
     cloudSync.requestSync(0);
 });
 
-// Answers the offer of a newer save from another device: restore it, keep this device's, or not now
+// choice: restore, keep this device's save, or not now
 ipcMain.handle('cloud-offer', async (event, wikiId, choice) => {
     await cloudSync.refreshOffers();
     const offer = cloudSync.publicState().offers.find(candidate => candidate.wikiId === String(wikiId));
@@ -543,7 +533,7 @@ ipcMain.handle('cloud-offer', async (event, wikiId, choice) => {
     const backup = games[0] && games[0].backups.find(candidate => candidate.date === offer.backupId);
     if (!backup) return { error: i18next.t('alert.no_backups_found') };
 
-    // The save here has changes of its own: keep them as a backup before they are replaced
+    // Back up local changes before replacing them
     if (offer.status === 'conflict' && localGames[0]) {
         const backupError = await backupGame(localGames[0], { sidelined: true });
         if (backupError) return { error: backupError };

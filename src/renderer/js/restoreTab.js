@@ -1,5 +1,5 @@
 import { showAlert, showInfoModal, updateProgress, operationStartCheck } from './utility.js';
-import { spinner, queueFullTableUpdate, createRestoreTableRow, addOrUpdateTableRow, formatSize, updateSelectedCountAndSize, setupSelectAllCheckbox, getSelectedWikiIds, setIcon, sortTable, rowTime, refreshCloudIcons } from './commonTabs.js';
+import { showBusy, queueFullTableUpdate, createRestoreTableRow, addOrUpdateTableRow, formatSize, updateSelectedCountAndSize, setupSelectAllCheckbox, getSelectedWikiIds, setIcon, sortTable, rowTime, refreshCloudIcons } from './commonTabs.js';
 
 const restoreTableDataMap = new Map();
 window.restoreTableDataMap = restoreTableDataMap;
@@ -129,8 +129,7 @@ function setupRestoreButton() {
         // Disable the button and change the appearance
         restoreButton.disabled = true;
         restoreButton.classList.add('cursor-not-allowed');
-        restoreIcon.classList.remove('fa-arrow-right-long');
-        restoreIcon.innerHTML = spinner;
+        showBusy(restoreIcon, 'fa-arrow-right-long', true);
         restoreButton.setAttribute('data-i18n', 'main.restore_in_progress');
         restoreText.textContent = await window.i18n.translate('main.restore_in_progress');
 
@@ -140,8 +139,7 @@ function setupRestoreButton() {
         // Re-enable the button and revert to the original state
         restoreButton.disabled = false;
         restoreButton.classList.remove('cursor-not-allowed');
-        restoreIcon.innerHTML = '';
-        restoreIcon.classList.add('fa-arrow-right-long');
+        showBusy(restoreIcon, 'fa-arrow-right-long', false);
         restoreButton.setAttribute('data-i18n', 'main.restore_selected');
         restoreText.textContent = await window.i18n.translate('main.restore_selected');
         window.api.send('update-status', 'restoring', false);
@@ -151,8 +149,7 @@ function setupRestoreButton() {
             window.api.send('update-status', 'updating_backup', true);
             restoreButton.disabled = true;
             restoreButton.classList.add('cursor-not-allowed');
-            restoreIcon.classList.remove('fa-arrow-right-long');
-            restoreIcon.innerHTML = spinner;
+            showBusy(restoreIcon, 'fa-arrow-right-long', true);
             restoreButton.setAttribute('data-i18n', 'main.updating_restore');
             restoreText.textContent = await window.i18n.translate('main.updating_restore');
 
@@ -162,8 +159,7 @@ function setupRestoreButton() {
 
             restoreButton.disabled = false;
             restoreButton.classList.remove('cursor-not-allowed');
-            restoreIcon.innerHTML = '';
-            restoreIcon.classList.add('fa-arrow-right-long');
+            showBusy(restoreIcon, 'fa-arrow-right-long', false);
             restoreButton.setAttribute('data-i18n', 'main.restore_selected');
             restoreText.textContent = await window.i18n.translate('main.restore_selected');
             window.api.send('update-status', 'updating_backup', false);

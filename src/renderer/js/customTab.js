@@ -179,9 +179,7 @@ function createCustomEntry() {
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </div>
-                <svg data-accordion-icon class="custom-entry-dropdown w-4 h-4 shrink-0 text-gray-500 transition-transform duration-300 ml-3" aria-hidden="true" fill="none" viewBox="0 0 10 6">
-                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5 5 1 1 5" />
-                </svg>
+                <i data-accordion-icon class="custom-entry-dropdown fa-solid fa-chevron-up shrink-0 text-gray-500 transition-transform duration-300 ml-3" aria-hidden="true"></i>
             </div>
 
             <div class="collapsed-content hidden border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-5 py-4">

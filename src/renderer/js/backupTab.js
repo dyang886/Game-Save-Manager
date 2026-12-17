@@ -1,5 +1,5 @@
 import { showAlert, showInfoModal, updateProgress, operationStartCheck } from './utility.js';
-import { spinner, queueFullTableUpdate, createBackupTableRow, addOrUpdateTableRow, getPlatformIcon, formatSize, updateSelectedCountAndSize, setupSelectAllCheckbox, getSelectedWikiIds, setIcon, platformOrder, sortTable, rowTime, refreshCloudIcons } from './commonTabs.js';
+import { showBusy, getPlatformIcons, queueFullTableUpdate, createBackupTableRow, addOrUpdateTableRow, getPlatformIcon, formatSize, updateSelectedCountAndSize, setupSelectAllCheckbox, getSelectedWikiIds, setIcon, platformOrder, sortTable, rowTime, refreshCloudIcons } from './commonTabs.js';
 
 const backupTableDataMap = new Map();
 window.backupTableDataMap = backupTableDataMap;
@@ -46,7 +46,7 @@ window.api.receive('scan-full', async () => {
 // ======================================================================
 function updateBackupTable(loader) {
     return queueFullTableUpdate('backup', loader, async () => {
-        const iconMap = await window.api.invoke('get-icon-map');
+        const iconMap = await getPlatformIcons();
         const gameData = await window.api.invoke('fetch-backup-table-data');
         await populateBackupTable(gameData, iconMap);
         updateSelectedCountAndSize('backup');
@@ -160,8 +160,7 @@ function setupBackupTabButtons() {
         // Disable the button and change the appearance
         backupButton.disabled = true;
         backupButton.classList.add('cursor-not-allowed');
-        backupIcon.classList.remove('fa-arrow-right-long');
-        backupIcon.innerHTML = spinner;
+        showBusy(backupIcon, 'fa-arrow-right-long', true);
         backupButton.setAttribute('data-i18n', 'main.backup_in_progress');
         backupText.textContent = await window.i18n.translate('main.backup_in_progress');
 
@@ -171,8 +170,7 @@ function setupBackupTabButtons() {
         // Re-enable the button and revert to the original state
         backupButton.disabled = false;
         backupButton.classList.remove('cursor-not-allowed');
-        backupIcon.innerHTML = '';
-        backupIcon.classList.add('fa-arrow-right-long');
+        showBusy(backupIcon, 'fa-arrow-right-long', false);
         backupButton.setAttribute('data-i18n', 'main.backup_selected');
         backupText.textContent = await window.i18n.translate('main.backup_selected');
         window.api.send('update-status', 'backuping', false);
@@ -183,8 +181,7 @@ function setupBackupTabButtons() {
             window.api.send('update-status', 'updating_restore', true);
             backupButton.disabled = true;
             backupButton.classList.add('cursor-not-allowed');
-            backupIcon.classList.remove('fa-arrow-right-long');
-            backupIcon.innerHTML = spinner;
+            showBusy(backupIcon, 'fa-arrow-right-long', true);
             backupButton.setAttribute('data-i18n', 'main.updating_backup');
             backupText.textContent = await window.i18n.translate('main.updating_backup');
 
@@ -195,8 +192,7 @@ function setupBackupTabButtons() {
 
             backupButton.disabled = false;
             backupButton.classList.remove('cursor-not-allowed');
-            backupIcon.innerHTML = '';
-            backupIcon.classList.add('fa-arrow-right-long');
+            showBusy(backupIcon, 'fa-arrow-right-long', false);
             backupButton.setAttribute('data-i18n', 'main.backup_selected');
             backupText.textContent = await window.i18n.translate('main.backup_selected');
             window.api.send('update-status', 'updating_backup', false);
@@ -299,8 +295,7 @@ async function updateDatabase() {
         window.api.send('update-status', 'updating_db', true);
         updateButton.disabled = true;
         updateButton.classList.add('cursor-not-allowed');
-        updateButtonIcon.innerHTML = spinner;
-        updateButtonIcon.classList.remove('fa-rotate');
+        showBusy(updateButtonIcon, 'fa-rotate', true);
         updateButton.setAttribute('data-i18n', 'alert.updating_database');
         updateButtonText.textContent = await window.i18n.translate('alert.updating_database');
 
@@ -309,8 +304,7 @@ async function updateDatabase() {
         window.api.send('update-status', 'updating_db', false);
         updateButton.disabled = false;
         updateButton.classList.remove('cursor-not-allowed');
-        updateButtonIcon.innerHTML = '';
-        updateButtonIcon.classList.add('fa-rotate');
+        showBusy(updateButtonIcon, 'fa-rotate', false);
         updateButton.setAttribute('data-i18n', 'main.update_database');
         updateButtonText.textContent = await window.i18n.translate('main.update_database');
         return true;

@@ -20,17 +20,11 @@ function createItem(item) {
     if (item.url) button.dataset.url = item.url;
 
     const tone = item.danger ? '' : 'text-gray-400 dark:text-gray-400';
-    let icon;
-    if (item.icon === 'cloud-off') {
-        // The free icon set has no crossed-out cloud, so it is two glyphs in one grid cell, as on the game rows
-        icon = document.createElement('span');
-        icon.className = `inline-grid shrink-0 ${tone}`;
-        icon.innerHTML = '<i class="fa-solid fa-cloud col-start-1 row-start-1"></i><i class="fa-solid fa-slash col-start-1 row-start-1"></i>';
-    } else {
-        icon = document.createElement('i');
-        const iconName = ALLOWED_ICON.test(item.icon || '') ? item.icon : 'circle';
-        icon.className = `fa-solid fa-${iconName} w-4 shrink-0 text-center ${tone}`;
-    }
+    const icon = document.createElement('i');
+    const iconName = ALLOWED_ICON.test(item.icon || '') ? item.icon : 'circle';
+    // The Pro icon covers the free one when the build has it
+    const pro = ALLOWED_ICON.test(item.pro || '') ? ` pro-${item.pro}` : '';
+    icon.className = `fa-solid fa-${iconName}${pro} w-4 shrink-0 text-center ${tone}`;
 
     const label = document.createElement('span');
     label.textContent = item.label || '';

@@ -30,7 +30,7 @@ let updatingApp = false;
 
 const appVersion = app.getVersion();
 const API_TIMEOUT = 15000;  // every API call
-// Added by the Windows login item, so a launch at startup can be told apart from a manual one
+// Set by the login item, to tell a startup launch from a manual one
 const OPENED_AT_LOGIN_ARG = '--opened-at-login';
 let status = {
     backuping: false,
@@ -125,7 +125,7 @@ const initializeMenu = () => {
 const createMainWindow = async () => {
     let main_window_size = [1150, 750];
     updateTray();
-    // Only the first window of a launch at startup goes straight to the tray
+    // Only the first window of a startup launch starts in the tray
     const startHidden = !win && Boolean(tray) && process.argv.includes(OPENED_AT_LOGIN_ARG);
 
     win = new BrowserWindow({
@@ -148,7 +148,7 @@ const createMainWindow = async () => {
     const menu = Menu.buildFromTemplate(initializeMenu());
     Menu.setApplicationMenu(menu);
 
-    // The tray exists only while close-to-tray is on, so a hidden window can always come back
+    // Hide only while the tray exists, so the window can always come back
     win.on("close", (event) => {
         if (tray && !isQuitting) {
             event.preventDefault();
@@ -156,7 +156,7 @@ const createMainWindow = async () => {
         }
     });
 
-    // A window that refuses to close must not hold up a Windows shutdown or sign-out
+    // Don't block a Windows shutdown or sign-out
     win.on("session-end", () => {
         isQuitting = true;
     });
@@ -189,7 +189,7 @@ function getTrayIcon() {
     return nativeImage.createFromPath(path.join(__dirname, "../assets/logo.png")).resize({ width: 16, height: 16 });
 }
 
-// Creates or removes the tray to match the setting; rebuilt each call so language changes reach it
+// Rebuilt on each call so language changes apply
 function updateTray() {
     if (!settings.minimizeToTrayOnClose) {
         tray?.destroy();
@@ -210,7 +210,7 @@ function updateTray() {
     ]));
 }
 
-// app.quit() passes here first, so the window is then allowed to close instead of hiding
+// app.quit() comes here first, so the window then closes instead of hiding
 app.on("before-quit", () => {
     isQuitting = true;
 });
@@ -219,6 +219,18 @@ app.on("before-quit", () => {
 // ======================================================================
 // Updates and notifications
 // ======================================================================
+// '' when missing, as Pro icons are in builds without them
+function readSvg(name, { pro = false } = {}) {
+    if (!/^[a-z0-9-]+$/.test(String(name))) return '';
+    try {
+        return pro
+            ? fs.readFileSync(path.join(__dirname, '../assets/icons-pro', `${name}.svg`), 'utf8')
+            : fs.readFileSync(path.join(__dirname, '../assets/svg', `${name}.svg`), 'utf8');
+    } catch {
+        return '';
+    }
+}
+
 function resource_path(resource_name) {
     if (!app.isPackaged) {
         return path.join(__dirname, "../assets_export", resource_name);
@@ -227,7 +239,7 @@ function resource_path(resource_name) {
     }
 }
 
-// { url, routes } for a file, or null; routes are only picked for viewers in China
+// { url, routes } or null; routes are for China only
 async function getSignedDownload(filePathOnS3) {
     if (!SIGNED_URL_DOWNLOAD_ENDPOINT || !CLIENT_API_KEY) {
         console.error("Error: API Gateway endpoint or Client API Key is not configured.");
@@ -409,7 +421,7 @@ async function updateApp(latest_version) {
         aboutWin?.webContents.send('app-update-ended');
     };
 
-    // The updater cannot sign its own requests, so it is handed a ready signed URL and its routes.
+    // The updater cannot sign requests, so it gets a signed URL and its routes
     const download = await getSignedDownload(s3Path);
     if (!download) {
         releaseUpdate();
@@ -556,8 +568,8 @@ async function ensureWritable(pathToCheck) {
     }
 }
 
-// A backup's time is the UTC moment it recorded when made. Its folder name is only an id: it shows
-// the local time of the device that made it. Backups older than the recorded time fall back to it.
+// A backup's time is the UTC time recorded at creation. The folder name (the maker's local time) is
+// only an id, and the fallback for backups from before that field.
 function backupTime(folderName, backupConfig) {
     return Date.parse(backupConfig?.created) || moment(folderName, 'YYYY-MM-DD_HH-mm').valueOf() || 0;
 }
@@ -588,7 +600,7 @@ async function getNewestBackup(wiki_page_id) {
 
 const sevenZipPath = () => sevenBin.path7za.replace('app.asar', 'app.asar.unpacked');
 
-// Below normal priority: an auto backup can run while the game does
+// Below normal priority, as auto backups run alongside the game
 async function run7za(args, cwd) {
     await new Promise((resolve, reject) => {
         const child = execFile(sevenZipPath(), [...args, '-y', '-bso0', '-bsp0'], { cwd, windowsHide: true },
@@ -603,7 +615,7 @@ async function run7za(args, cwd) {
 
 const ARCHIVE_NAME = 'backup.zip';
 
-// Packs the path folders into one archive; on failure the backup stays as plain folders
+// On failure the backup stays as plain folders
 async function archiveBackup(instancePath, backupConfig) {
     const archivePath = path.join(instancePath, ARCHIVE_NAME);
     const folders = backupConfig.backup_paths.map(backupPath => backupPath.folder_name);
@@ -616,7 +628,7 @@ async function archiveBackup(instancePath, backupConfig) {
 
         // A backup made in the same minute shares this folder
         await fsOriginal.promises.rm(archivePath, retry);
-        // -mcu=on stores file names as UTF-8, so they survive a PC with another code page
+        // -mcu=on: UTF-8 file names, safe across code pages
         await run7za(['a', '-tzip', '-mcu=on', '-mx=1', ARCHIVE_NAME, ...folders], instancePath);
 
         backupConfig.backup_paths.forEach((backupPath, index) => { backupPath.modified = modified[index]; });
@@ -634,7 +646,7 @@ async function archiveBackup(instancePath, backupConfig) {
     }
 }
 
-// Stamped on every backup, so backups from several devices can share one folder
+// Lets backups from several devices share one folder
 function getDevice() {
     return settings.deviceId ? { id: settings.deviceId, name: settings.deviceName || os.hostname() } : null;
 }
@@ -1359,6 +1371,7 @@ module.exports = {
     osKeyMap,
     loadSettings,
     saveSettings,
+    readSvg,
     getSettings: () => settings,
     moveFilesWithProgress,
 };

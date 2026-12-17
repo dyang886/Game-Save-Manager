@@ -1,4 +1,4 @@
-import { showAlert, showInfoModal, updateTranslations } from './utility.js';
+import { showAlert, showInfoModal, updateTranslations, getSvgs } from './utility.js';
 import { checkAndWarnUnsavedChanges } from './customTab.js';
 import { showManageBackupsModal, showAutoBackupModal, showHiddenGamesModal, showAutoBackupSummary, refreshAutoBackupModalStatus } from './modalDisplay.js';
 
@@ -46,14 +46,11 @@ window.api.receive('auto-backup-performed', async (wikiId) => {
 // ======================================================================
 // Tabs
 // ======================================================================
-export const spinner = `
-    <svg aria-hidden="true" role="status" class="inline w-4 h-4 text-white animate-spin"
-        viewBox="0 0 100 101" fill="none">
-        <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
-            fill="#E5E7EB" />
-        <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentColor" />
-    </svg>
-`;
+export function showBusy(icon, idleIcon, busy) {
+    icon.classList.toggle(idleIcon, !busy);
+    icon.classList.toggle('fa-circle-notch', busy);
+    icon.classList.toggle('fa-spin', busy);
+}
 
 // Function to initialize the tab switching functionality
 function initializeTabs() {
@@ -120,10 +117,7 @@ function showTab(tab, tabElements, options) {
 }
 
 const loader = `
-    <svg data-loader-active="true" aria-hidden="true" class="w-8 h-8 text-gray-200 animate-spin dark:text-gray-600 fill-blue-600" viewBox="0 0 100 101" fill="none">
-        <path d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z" fill="currentColor"/>
-        <path d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z" fill="currentFill"/>
-    </svg>
+    <i data-loader-active="true" aria-hidden="true" class="fa-solid fa-circle-notch fa-spin text-2xl text-blue-600 dark:text-blue-500"></i>
     <span class="text-content pl-3 text-gray-900 dark:text-white">Loading...</span>
 `;
 
@@ -320,6 +314,13 @@ export function formatSize(sizeInBytes) {
 }
 
 export const platformOrder = ['Custom', 'Steam', 'Epic', 'GOG', 'Xbox', 'EA', 'Ubisoft', 'Blizzard'];
+const PLATFORM_SVGS = { Custom: 'custom', Steam: 'steam', Epic: 'epic', GOG: 'gog', Xbox: 'xbox', EA: 'ea', Ubisoft: 'ubisoft', Blizzard: 'battlenet' };
+
+// Inline, so they take the text colour
+export async function getPlatformIcons() {
+    const svgs = await getSvgs(Object.values(PLATFORM_SVGS));
+    return Object.fromEntries(Object.entries(PLATFORM_SVGS).map(([platform, name]) => [platform, svgs[name]]));
+}
 
 export function createBackupTableRow(gameTitle, platformIcons, backupSize, newestBackupTime, wikiPageId) {
     const row = document.createElement('tr');
@@ -335,8 +336,8 @@ export function createBackupTableRow(gameTitle, platformIcons, backupSize, newes
         <th scope="row" class="pr-6 py-4 wrap-break-words font-medium text-gray-900 dark:text-white">
             <span data-icon="pin" class="hidden"><i class="fa-solid fa-thumbtack text-red-500 mr-2"></i></span>
             <span data-icon="star" class="hidden"><i class="fa-solid fa-star text-yellow-500 mr-2"></i></span>
-            <span data-icon="timer" class="hidden"><i class="fa-solid fa-clock-rotate-left text-green-500 mr-2"></i></span>
-            <span data-icon="cloud-off" class="hidden"><span class="inline-grid mr-2 text-gray-400"><i class="fa-solid fa-cloud col-start-1 row-start-1"></i><i class="fa-solid fa-slash col-start-1 row-start-1"></i></span></span>
+            <span data-icon="timer" class="hidden"><i class="fa-solid fa-stopwatch pro-timer text-green-500 mr-2"></i></span>
+            <span data-icon="cloud-off" class="hidden"><i class="fa-solid fa-ban pro-cloud-slash text-gray-400 mr-2"></i></span>
             ${gameTitle}
         </th>
         <td class="px-6 py-4 truncate">
@@ -351,10 +352,7 @@ export function createBackupTableRow(gameTitle, platformIcons, backupSize, newes
         <td class="px-6 py-4 truncate text-center">
             <button class="row-menu-button inline-flex items-center p-2 text-sm font-medium text-center text-gray-900 hover:bg-transparent focus:outline-hidden dark:text-white"
                 type="button">
-                <svg class="w-5 h-5" aria-hidden="true" fill="currentColor" viewBox="0 0 16 3">
-                    <path
-                        d="M2 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6.041 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM14 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z" />
-                </svg>
+                <i class="fa-solid fa-ellipsis text-base" aria-hidden="true"></i>
             </button>
         </td>
     `;
@@ -375,8 +373,8 @@ export function createRestoreTableRow(gameTitle, backupCount, backupSize, newest
         <th scope="row" class="pr-6 py-4 wrap-break-words font-medium text-gray-900 dark:text-white">
             <span data-icon="pin" class="hidden"><i class="fa-solid fa-thumbtack text-red-500 mr-2"></i></span>
             <span data-icon="star" class="hidden"><i class="fa-solid fa-star text-yellow-500 mr-2"></i></span>
-            <span data-icon="timer" class="hidden"><i class="fa-solid fa-clock-rotate-left text-green-500 mr-2"></i></span>
-            <span data-icon="cloud-off" class="hidden"><span class="inline-grid mr-2 text-gray-400"><i class="fa-solid fa-cloud col-start-1 row-start-1"></i><i class="fa-solid fa-slash col-start-1 row-start-1"></i></span></span>
+            <span data-icon="timer" class="hidden"><i class="fa-solid fa-stopwatch pro-timer text-green-500 mr-2"></i></span>
+            <span data-icon="cloud-off" class="hidden"><i class="fa-solid fa-ban pro-cloud-slash text-gray-400 mr-2"></i></span>
             ${gameTitle}
         </th>
         <td class="px-6 py-4 truncate backup-count">
@@ -391,10 +389,7 @@ export function createRestoreTableRow(gameTitle, backupCount, backupSize, newest
         <td class="px-6 py-4 truncate text-center">
             <button class="row-menu-button inline-flex items-center p-2 text-sm font-medium text-center text-gray-900 hover:bg-transparent focus:outline-hidden dark:text-white"
                 type="button">
-                <svg class="w-5 h-5" aria-hidden="true" fill="currentColor" viewBox="0 0 16 3">
-                    <path
-                        d="M2 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6.041 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM14 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z" />
-                </svg>
+                <i class="fa-solid fa-ellipsis text-base" aria-hidden="true"></i>
             </button>
         </td>
     `;
@@ -613,7 +608,7 @@ async function performAddOrUpdateTableRow(tabName, wikiId) {
 
         let row;
         if (tabName === 'backup') {
-            const iconMap = await window.api.invoke('get-icon-map');
+            const iconMap = await getPlatformIcons();
             const sortedPlatforms = platformOrder.filter(platform => (gameData.platform || []).includes(platform));
             const platformIcons = sortedPlatforms.map(platform => getPlatformIcon(platform, iconMap)).join(' ');
             row = createBackupTableRow(gameTitle, platformIcons, formatSize(gameData.backup_size), rowTime(gameData), wikiId);
@@ -690,14 +685,13 @@ export function removeTableRow(tabName, wikiId) {
 // ======================================================================
 // Row and selection menus
 // ======================================================================
-// What the open menu acts on: one row's game, or every checked game of a tab
 let menuTarget = { ids: [], tabName: 'backup' };
 let cloudConnected = false;
 
 const isCustomGame = (wikiId) => wikiId.includes('-');
 const rowOf = (tabName, wikiId) => document.querySelector(`#${tabName} tbody tr[data-wiki-id="${wikiId}"]`);
 
-// The cloud-off mark only means something while a cloud is connected
+// The cloud-off mark only applies while connected
 window.addEventListener('gsm-cloud-state', (event) => {
     const connected = Boolean(event.detail.connector);
     if (connected !== cloudConnected) {
@@ -715,7 +709,7 @@ export async function refreshCloudIcons() {
 }
 
 // Labels are translated here; the menu window owns no i18n of its own.
-// With several games, a state they do not all share gets both actions, and each applies to all of them.
+// Mixed states offer both actions, each applying to all
 async function buildMenuItems(ids, tabName) {
     const settings = await window.api.invoke('get-settings');
     const single = ids.length === 1;
@@ -730,8 +724,8 @@ async function buildMenuItems(ids, tabName) {
 
     // Auto backup targets a live save location, which the restore tab lacks.
     if (tabName !== 'restore') {
-        items.push({ action: 'auto-backup', icon: 'clock-rotate-left', i18n: 'main.auto_backup' });
-        // One game starts and stops from its dialog; several get a way to stop without opening it
+        items.push({ action: 'auto-backup', icon: 'stopwatch', pro: 'timer', i18n: 'main.auto_backup' });
+        // A single game stops from its dialog; several get a Stop item
         if (!single && countIn(Object.keys(await window.api.invoke('get-auto-backup-state'))) > 0) {
             items.push({ action: 'stop-auto-backup', icon: 'circle-stop', i18n: 'main.auto_backup_stop' });
         }
@@ -739,7 +733,7 @@ async function buildMenuItems(ids, tabName) {
 
     if (cloudConnected) {
         const excluded = countIn(settings.cloudExcludedGames);
-        if (excluded < ids.length) items.push({ action: 'cloud-exclude', icon: 'cloud-off', i18n: 'cloud.exclude_game' });
+        if (excluded < ids.length) items.push({ action: 'cloud-exclude', icon: 'ban', pro: 'cloud-slash', i18n: 'cloud.exclude_game' });
         if (excluded > 0) items.push({ action: 'cloud-include', icon: 'cloud', i18n: 'cloud.include_game' });
     }
 
@@ -760,6 +754,7 @@ async function buildMenuItems(ids, tabName) {
     return Promise.all(items.map(async (item) => ({
         action: item.action,
         icon: item.icon,
+        pro: item.pro || null,
         label: await window.i18n.translate(item.i18n),
         id: item.id || null,
         url: item.url || null,
@@ -767,7 +762,7 @@ async function buildMenuItems(ids, tabName) {
     })));
 }
 
-// A row's button acts on that row; the button beside the tab's action button acts on the checked rows
+// Row buttons act on their row, the toolbar button on the checked rows
 async function openMenu(button) {
     const row = button.closest('tr');
     const tabName = button.closest('#backup, #restore, #custom')?.id || 'backup';
@@ -828,7 +823,6 @@ async function handleMenuAction({ action, id, url }) {
     }
 }
 
-// Adds the ids to a list kept in settings, or takes them out of it
 async function updateSavedList(key, ids, add) {
     const settings = await window.api.invoke('get-settings');
     if (!settings) return false;
@@ -843,7 +837,7 @@ async function updateSavedList(key, ids, add) {
     return saved;
 }
 
-// Which games sync is one choice for all of the user's devices, so taking games out of it asks first
+// Applies to all devices, so excluding asks first
 async function setCloudSync(ids, synced) {
     if (!synced) {
         const confirmed = await showInfoModal(
@@ -869,7 +863,7 @@ async function setPinned(ids, pinned) {
     }
 }
 
-// Stops the running ones among ids; one summary covers them all
+// One summary for all of them
 async function stopAutoBackups(ids, alwaysReport = false) {
     const running = Object.keys(await window.api.invoke('get-auto-backup-state'));
     const stopping = ids.filter(id => running.includes(id));
@@ -886,7 +880,7 @@ async function hideGames(ids) {
     const hideable = ids.filter(id => !isCustomGame(id));
     if (hideable.length === 0) return;
 
-    // One game is easy to bring back; a whole selection hidden by a slip is not
+    // Confirm only for several games
     if (hideable.length > 1) {
         const confirmed = await showInfoModal(
             await window.i18n.translate('alert.confirm_hide_games', { count: hideable.length }),
@@ -912,7 +906,7 @@ async function hideGames(ids) {
         showAlert('info', await window.i18n.translate('alert.custom_games_not_hidden', { count: ids.length - hideable.length }));
     }
 
-    // A hidden game can no longer be managed, so stop its auto backup.
+    // A hidden game can no longer be managed, so stop its auto backup
     await stopAutoBackups(hideable);
 }
 

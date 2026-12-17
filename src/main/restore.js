@@ -99,7 +99,7 @@ async function fetchBackups(wikiIdFolderPath, wikiId, errors, sizeAllBackups = f
             });
 
             return backupConfig && {
-                date: backupFolder,  // The folder name: an id, not the time to show or sort by
+                date: backupFolder,  // an id, not a time
                 time: backupTime(backupFolder, backupConfig),
                 title: backupConfig.title,
                 zh_CN: backupConfig.zh_CN,
@@ -184,7 +184,7 @@ async function restoreGame(gameObj, userActionForAll) {
         const latestBackupFolder = gameObj.backups.sort(newestFirst)[0];
         const latestBackupPath = path.join(gameBackupPath, latestBackupFolder.date);
 
-        // An archived backup is unpacked to a temp folder, and only once the restore goes ahead
+        // Archives are unpacked to a temp folder, only once the restore goes ahead
         const archivePath = latestBackupFolder.archive
             && path.join(latestBackupPath, path.basename(latestBackupFolder.archive));
         if (archivePath) {
@@ -281,7 +281,7 @@ async function restoreGame(gameObj, userActionForAll) {
     }
 }
 
-// Leaves a save folder with nothing in it that its backup does not have
+// Removes what the backup does not have
 async function removeExtras(backupFolder, saveFolder) {
     for (const entry of await fsOriginal.promises.readdir(saveFolder, { withFileTypes: true })) {
         const backedUp = path.join(backupFolder, entry.name);
@@ -296,7 +296,7 @@ async function removeExtras(backupFolder, saveFolder) {
 }
 
 async function shouldSkip(pathsToCheck, gameDisplayName, userActionForAll) {
-    // Switched off in settings, the warning is skipped and a newer save here is replaced like any other
+    // Warning off: a newer save here is replaced like any other
     if (getSettings().skipSaveConflictPrompt) return { skip: false, actionForAll: userActionForAll };
 
     let latestSourceModTime = new Date(0);
@@ -363,7 +363,7 @@ function resolveTemplatedRestorePath(templatedPath, installFolder) {
         resolvePlaceholder(match.toLowerCase().replace(/\\/g, '/'), gameInstallPath) || match);
 }
 
-// What a backup would overwrite on this device: whether its paths resolve here, and how new the save is
+// Whether the paths resolve here, and how new the save they would overwrite is
 async function localSaveState(backup) {
     let restorable = false, exists = false, modified = 0;
 

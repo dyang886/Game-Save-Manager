@@ -8,32 +8,33 @@ const {
     archiveBackup, calculateDirectorySize, readJsonFile, writeJsonFile
 } = require('./global');
 const { localSaveState } = require('./restore');
+const { cancelBrowserTrip } = require('./connectors/shared');
 
-// Each connector moves files to one kind of storage; everything else here is the same for all of them
 const CONNECTORS = {
     googleDrive: require('./connectors/googleDrive'),
+    oneDrive: require('./connectors/oneDrive'),
 };
 
 const INFO_NAME = 'backup_info.json';
 const CUSTOM_ENTRIES = 'custom_entries.json';
 const EXCLUSIONS = 'excluded_games.json';
-// Markers beside a game's backups: they tell the other devices about a backup the cloud no longer holds
+// Markers for backups the cloud no longer holds, read by the other devices
 const TOMBSTONE_SUFFIX = '.deleted';
 const EDIT_SUFFIX = '.edited';
 const MARKER_LIFETIME = 90 * 24 * 60 * 60 * 1000;
 const SYNC_INTERVAL = 10 * 60 * 1000;
-const SYNC_DELAY = 3000;  // lets a batch of backups finish, so one sync covers them all
+const SYNC_DELAY = 3000;  // one sync per batch of backups
 const BUSY_DELAY = 5000;
-const MTIME_SLACK = 2000;  // some file systems keep file times to 2 s only
+const MTIME_SLACK = 2000;  // some file systems store times to 2 s
 const RETRY = { force: true, maxRetries: 5, retryDelay: 100 };
 
-let state;  // what this device remembers between syncs, loaded on first use
+let state;  // loaded on first use
 let stateWrites = Promise.resolve();
 let connector = null;
 let listener = () => { };
 let syncTimer = null;
 let running = null;
-let pass = null;  // aborts the pass under way
+let pass = null;  // aborts the running pass
 let rerun = false;
 let phase = 'idle';
 let lastError = null;
@@ -45,8 +46,7 @@ let offers = [];
 // ======================================================================
 const statePath = () => path.join(app.getPath('userData'), 'GSM Settings', 'cloud_state.json');
 
-// games: per game, the backup this device's save matches; remote: parsed cloud files by version;
-// deletions: backups deleted by hand here that the cloud has not heard about yet
+// games: the backup each save matches; remote: parsed cloud files by version; deletions: local deletes not yet in the cloud
 function getState() {
     if (!state) {
         try {
@@ -57,7 +57,7 @@ function getState() {
         state.games = state.games || {};
         state.remote = state.remote || {};
         state.deletions = state.deletions || [];
-        // Each game's latest choice; what this device had excluded before the choice was shared counts as chosen now
+        // Seeded from the older per-device exclusions
         state.exclusions = state.exclusions || Object.fromEntries((getSettings().cloudExcludedGames || [])
             .map(wikiId => [wikiId, { excluded: true, rev: 1, changed: new Date().toISOString() }]));
     }
@@ -86,8 +86,10 @@ function publicState() {
     const cloud = getConnector();
     return {
         connector: cloud ? settings.cloudConnector : null,
-        // Storage with a place of its own to show and a way to change it
         location: cloud && cloud.where ? cloud.where() : null,
+        canChooseFolder: Boolean(cloud && cloud.chooseFolder),
+        // The picker offers the root itself, so no separate root button
+        pickerHasTop: Boolean(cloud && cloud.pickerHasTop),
         account: settings.cloudAccount,
         backupsPerGame: settings.cloudBackupsPerGame,
         device: getDevice(),
@@ -112,7 +114,7 @@ function getConnector() {
 
 const isConnected = () => Boolean(getConnector());
 
-// What was learned from another cloud says nothing about this one
+// Cached remote state belongs to one storage
 function forgetRemote() {
     getState().remote = {};
     state.customEntries = null;
@@ -123,7 +125,14 @@ function forgetRemote() {
 
 async function connect(connectorId) {
     const candidate = CONNECTORS[connectorId]();
-    const { account } = await candidate.check({ interactive: true });
+    let account;
+    try {
+        ({ account } = await candidate.check({ interactive: true }));
+    } catch (error) {
+        // Drop a half-finished sign-in so the next try starts fresh
+        if (candidate.disconnect) await candidate.disconnect().catch(() => { });
+        throw error;
+    }
 
     await saveSettings({ cloudConnector: connectorId, cloudAccount: account });
     connector = candidate;
@@ -133,7 +142,6 @@ async function connect(connectorId) {
     requestSync(0);
 }
 
-// Where the storage lets the user choose: the backups already there move along
 async function chooseFolder(options) {
     const cloud = getConnector();
     if (!cloud || !cloud.chooseFolder) return;
@@ -161,8 +169,8 @@ async function disconnect() {
 // ======================================================================
 // What this device's saves match
 // ======================================================================
-// A backup's lineage counts how many backups of each device its save builds on. A backup whose
-// counts are all at least this device's includes everything played here; otherwise both sides moved.
+// Lineage counts the backups of each device a save builds on. A backup whose counts all reach this
+// device's includes everything played here; otherwise both sides moved on.
 function nextLineage(wikiId) {
     const device = getDevice();
     if (!isConnected() || !device) return null;
@@ -186,16 +194,15 @@ function setBase(wikiId, backupId, backup) {
         base: backupId,
         lineage: backup.lineage || {},
         modified: newestFileTime(backup),
-        // Own numbers are never reused, even after going back to an older save
+        // Never reuse own numbers, even after restoring an older save
         count: Math.max(game.count || 0, (device && (backup.lineage || {})[device.id]) || 0),
     };
 }
 
-// A backup made here: the save on this device now matches it
 function backupMade(wikiId, backupId, backupConfig) {
     if (!isConnected()) return;
 
-    // A copy kept before a restore describes the save that is about to be replaced
+    // A pre-restore copy describes the save about to be replaced
     if (!backupConfig.sidelined) {
         setBase(wikiId, backupId, backupConfig);
     } else if (getDevice()) {
@@ -206,7 +213,7 @@ function backupMade(wikiId, backupId, backupConfig) {
     requestSync();
 }
 
-// A backup restored here. Going back to an older one on purpose silences the offer of the newest.
+// Restoring an older backup on purpose silences the offer of the newest
 async function restored(wikiId, backupId) {
     if (!isConnected()) return;
 
@@ -223,7 +230,7 @@ async function restored(wikiId, backupId) {
     await refreshOffers();
 }
 
-// "Keep this device's save": the next backup here counts as newer than the offered one
+// "Keep mine": the next backup here counts as newer than the offered one
 async function supersede(wikiId) {
     const offer = offers.find(candidate => candidate.wikiId === String(wikiId));
     if (!offer) return;
@@ -250,7 +257,7 @@ async function dismissOffer(wikiId) {
 }
 
 function backupDeleted(wikiId, backupId) {
-    // Out of sync, a game's backups are this device's business alone
+    // Deletes of excluded games stay local
     if (!isConnected() || excludedGames().has(String(wikiId))) return;
 
     getState().deletions.push({ id: `${wikiId}/${backupId}`, deleted: new Date().toISOString() });
@@ -281,7 +288,7 @@ async function scanLocal(onlyGames) {
     return backups;
 }
 
-// wikiId -> the newest backup that stands for a current save (copies kept before a restore do not)
+// wikiId -> newest backup, pre-restore copies aside
 function newestCurrent(backups) {
     const heads = new Map();
     for (const [id, { info }] of backups) {
@@ -296,7 +303,7 @@ function newestCurrent(backups) {
     return heads;
 }
 
-// Lists the cloud once and parses the small files, reusing what an unchanged version gave last time
+// Small files are parsed once per version
 async function readRemote(cloud, signal) {
     const known = getState().remote;
     const seen = {};
@@ -310,7 +317,7 @@ async function readRemote(cloud, signal) {
         const parts = file.key.split('/');
         if (file.key === CUSTOM_ENTRIES) customEntries = file;
         if (file.key === EXCLUSIONS) exclusionsFile = file;
-        // A folder counts even when empty: an upload that was stopped leaves just that behind
+        // Empty folders count: a stopped upload can leave one
         if (parts.length > 1 || file.folder) inCloud.add(parts[0]);
         if (file.folder) return false;
         return (parts.length === 3 && parts[2] === INFO_NAME)
@@ -352,14 +359,13 @@ async function readRemote(cloud, signal) {
 const metadata = (info) => JSON.stringify([info.updated || '', Boolean(info.is_permanent), info.custom_name || '']);
 const edited = (info) => ({ updated: info.updated, is_permanent: Boolean(info.is_permanent), custom_name: info.custom_name || '' });
 
-// Pure: turns both sides' contents into an ordered list of actions.
-// A backup is never merged; it exists as a whole on a side or it does not.
+// Pure: both sides' contents in, ordered actions out. Backups are never merged.
 function makePlan({ local, remote, tombstones, edits = new Map(), deletions, limit, now = Date.now() }) {
     const removals = [], infos = [], uploads = [], downloads = [], retention = [];
     const ids = new Set([...local.keys(), ...remote.keys()]);
     local = new Map(local);
 
-    // Renamed or unmarked as permanent elsewhere, after which the cloud let the backup go
+    // Edited elsewhere after the cloud let the backup go
     for (const [id, edit] of edits) {
         const here = local.get(id);
         if (here && edit.updated > (here.info.updated || '')) {
@@ -371,19 +377,18 @@ function makePlan({ local, remote, tombstones, edits = new Map(), deletions, lim
         }
     }
 
-    // Deleted by hand here: leave a marker, so the other devices drop their copy too
+    // Deleted here: the marker makes other devices drop it too
     for (const deletion of deletions) {
         removals.push({ type: 'tombstone', id: deletion.id, deleted: deletion.deleted });
         ids.delete(deletion.id);
     }
 
-    // Deleted by hand elsewhere
+    // Deleted elsewhere
     for (const [id, tombstone] of tombstones) {
         if (deletions.some(deletion => deletion.id === id)) continue;
 
         const here = local.get(id);
-        // Made again after its own device deleted it, in the same minute and so under the same name.
-        // Only that device's clock can say so: another device's may be ahead or behind.
+        // Recreated under the same name within the minute after its device deleted it; only that device's clock can tell
         if (here && here.info.device && here.info.device.id === tombstone.deviceId && Date.parse(here.info.created) > tombstone.deleted) {
             removals.push({ type: 'removeRemoteFile', key: tombstone.key });
             continue;
@@ -405,11 +410,11 @@ function makePlan({ local, remote, tombstones, edits = new Map(), deletions, lim
         if (here && there) {
             const madeHere = here.info.created || '', madeThere = there.info.created || '';
             if (madeHere !== madeThere) {
-                // Rewritten by its own device within the same minute: the later one is the backup
+                // Rewritten by its own device within the minute: the later one wins
                 backup.stale = madeHere > madeThere ? 'there' : 'here';
                 backup.info = madeHere > madeThere ? here.info : there.info;
             } else if (metadata(here.info) !== metadata(there.info)) {
-                // Renamed or marked permanent on one side: the later edit wins on both
+                // The later edit wins
                 const hereWins = metadata(here.info) > metadata(there.info);
                 infos.push({ type: hereWins ? 'uploadInfo' : 'downloadInfo', id });
                 backup.info = hereWins ? here.info : there.info;
@@ -430,7 +435,7 @@ function makePlan({ local, remote, tombstones, edits = new Map(), deletions, lim
         for (const backup of backups.sort(newestFirst)) {
             const size = backup.info.backup_size || 0;
             if (!kept.has(backup.id)) {
-                // An edit has to outlive the cloud copy, or a device that missed it would upload the old state again
+                // The edit marker outlives the copy, so a device that missed the edit does not upload it again
                 if (backup.there) retention.push({ type: 'removeRemote', id: backup.id, retention: true, edit: backup.info.updated ? edited(backup.info) : null });
             } else if (!backup.there || backup.stale === 'there') {
                 uploads.push({ type: 'upload', id: backup.id, size });
@@ -440,11 +445,11 @@ function makePlan({ local, remote, tombstones, edits = new Map(), deletions, lim
         }
     }
 
-    // New saves reach the cloud before anything is fetched, and old cloud copies go last
+    // Uploads before downloads, pruning last
     return [...removals, ...infos, ...uploads, ...downloads, ...retention];
 }
 
-// Pure: a game taken out of sync leaves the cloud, once this device holds every backup the cloud has of it
+// Pure: an excluded game leaves the cloud once every cloud backup of it is local
 function leavePlan({ local, remote, tombstones, excluded, inCloud }) {
     const actions = [];
     for (const wikiId of inCloud) {
@@ -464,7 +469,7 @@ function leavePlan({ local, remote, tombstones, excluded, inCloud }) {
 // Carrying a plan out
 // ======================================================================
 async function writeInfo(dir, info) {
-    // Written aside then renamed, as a torn write would cost the backup its only index
+    // Write then rename: a torn write would lose the backup's only index
     const infoPath = path.join(dir, INFO_NAME);
     await writeJsonFile(`${infoPath}.tmp`, info);
     await fsOriginal.promises.rename(`${infoPath}.tmp`, infoPath);
@@ -478,7 +483,7 @@ async function uploadBackup(cloud, id, { info, dir }, onProgress, signal) {
         await writeInfo(dir, info);
     }
 
-    // The info file goes last: a backup without one does not exist for the other devices yet
+    // Info file last: other devices ignore a backup without it
     const archive = path.basename(info.archive);
     await cloud.upload(`${id}/${archive}`, path.join(dir, archive), onProgress, signal);
     const uploaded = await cloud.upload(`${id}/${INFO_NAME}`, path.join(dir, INFO_NAME));
@@ -496,7 +501,7 @@ async function downloadBackup(cloud, id, info, onProgress, signal) {
         await fsOriginal.promises.rename(path.join(dir, `${archive}.part`), path.join(dir, archive));
         await downloadInfo(cloud, id, dir);
     } catch (error) {
-        // Half a backup is no backup: nothing may be left that looks like one
+        // Never leave a partial backup
         await fsOriginal.promises.rm(dir, { ...RETRY, recursive: true }).catch(() => { });
         throw error;
     }
@@ -538,13 +543,13 @@ async function carryOut(cloud, actions, local, remote, signal) {
                     changedGames.add(wikiId);
                     break;
                 case 'removeRemote':
-                    // An upload that failed may be the newer backup this one was making room for
+                    // The failed upload may be the newer backup this one makes room for
                     if (action.retention && failedGames.has(wikiId)) break;
                     if (action.edit) await cloud.write(`${action.id}${EDIT_SUFFIX}`, JSON.stringify(action.edit));
                     await cloud.remove(action.id);
                     break;
                 case 'leave':
-                    // A backup that could not be fetched first would be gone with the folder
+                    // Removing the folder would lose a backup not yet fetched
                     if (failedGames.has(wikiId)) break;
                     await cloud.remove(wikiId);
                     for (const key of Object.keys(state.remote)) {
@@ -588,7 +593,7 @@ async function carryOut(cloud, actions, local, remote, signal) {
         notify();
     }
 
-    // Downloads can push a game past its local limit, exactly as a new backup would
+    // Downloads can exceed the local limit, as a new backup can
     for (const wikiId of changedGames) {
         await pruneBackups(path.join(root, wikiId)).catch(() => { });
     }
@@ -597,8 +602,7 @@ async function carryOut(cloud, actions, local, remote, signal) {
     return { failures, changed: changedGames.size > 0 };
 }
 
-// The custom games list is one small file: whichever side changed since the last sync replaces
-// the other, and when both did, the lists are joined
+// The side that changed since the last sync wins; if both did, the lists are merged
 async function syncCustomEntries(cloud, remoteFile) {
     const localPath = path.join(getSettings().backupPath, CUSTOM_ENTRIES);
     const versionOf = async () => {
@@ -640,8 +644,7 @@ async function syncCustomEntries(cloud, remoteFile) {
 // ======================================================================
 // Games kept out of the cloud
 // ======================================================================
-// One choice for all devices: every change carries a revision, the latest wins game by game, and the
-// list travels as one small file. settings.cloudExcludedGames is this device's view of it.
+// Shared by all devices, latest revision wins per game. settings.cloudExcludedGames mirrors it locally.
 const excludedGames = () => new Set(Object.keys(getState().exclusions).filter(wikiId => state.exclusions[wikiId].excluded));
 const later = (entry, other) => !other || entry.rev > other.rev || (entry.rev === other.rev && entry.changed > other.changed);
 
@@ -706,7 +709,7 @@ function requestSync(delay = SYNC_DELAY) {
     syncTimer = setTimeout(() => sync().catch(() => { }), delay);
 }
 
-// The pass under way was planned on settings that no longer hold: stop it and plan again
+// Abort the running pass and plan again with the new settings
 function restartSync() {
     if (!pass) return requestSync(0);
 
@@ -714,7 +717,7 @@ function restartSync() {
     running.catch(() => { }).then(() => requestSync(0));
 }
 
-// One pass at a time; a request that arrives during a pass runs another right after it
+// One pass at a time; a request during a pass queues one more
 function sync() {
     if (running) {
         rerun = true;
@@ -735,7 +738,7 @@ async function runSync() {
     const cloud = getConnector();
     if (!cloud) return;
 
-    // Backups are being written or the whole folder is moving: wait for it to settle
+    // Wait while backups are written or the folder moves
     const busy = getStatus();
     if (busy.backuping || busy.restoring || busy.migrating || busy.importing || busy.exporting) {
         requestSync(BUSY_DELAY);
@@ -754,7 +757,7 @@ async function runSync() {
         signal.throwIfAborted();
         const settings = getSettings();
 
-        // A game kept out of sync is left as it is on this device, and leaves the cloud
+        // Excluded games leave the cloud; local copies stay
         const excluded = excludedGames();
         const synced = (map) => new Map([...map].filter(([id]) => !excluded.has(id.split('/')[0])));
 
@@ -762,7 +765,7 @@ async function runSync() {
             ...makePlan({
                 local: synced(local), remote: synced(remote), tombstones: synced(tombstones), edits: synced(edits),
                 deletions: getState().deletions,
-                // Never more than the local limit, or a kept backup would be pruned here and fetched again
+                // Capped at the local limit, or pruned backups would be fetched again
                 limit: Math.max(1, Math.min(Number(settings.cloudBackupsPerGame) || 1, Number(settings.maxBackups) || 1)),
             }),
             ...leavePlan({ local, remote, tombstones, excluded, inCloud }),
@@ -770,7 +773,7 @@ async function runSync() {
         const result = await carryOut(cloud, actions, local, remote, signal);
         changed = changed || result.changed;
 
-        // A stopped pass says nothing about how sync is doing; the one that follows will
+        // An aborted pass reports nothing; the next one will
         if (!signal.aborted) {
             lastError = result.failures.length > 0 ? result.failures[0] : null;
             if (!lastError) state.lastSync = Date.now();
@@ -793,8 +796,8 @@ async function runSync() {
 // ======================================================================
 // Newer saves from other devices
 // ======================================================================
-// A game is offered when its newest backup comes from another device. "newer" means this device's
-// save is already part of it and nothing changed here since; anything else is a conflict to decide.
+// Offered when a game's newest backup is from another device: "newer" if it already includes this
+// device's save, otherwise a conflict
 async function refreshOffers(storeChanged = false) {
     const device = getDevice();
     const found = [];
@@ -830,7 +833,7 @@ async function refreshOffers(storeChanged = false) {
 function start(onChange) {
     listener = onChange;
     setInterval(() => requestSync(0), SYNC_INTERVAL).unref();
-    // Offers only need what is already on this device, so they show even when the cloud is unreachable
+    // Offers use local data only, so they work offline
     refreshOffers().catch(() => { });
     requestSync();
 }
@@ -839,7 +842,7 @@ module.exports = {
     CONNECTORS,
     start,
     connect,
-    cancelConnect: () => CONNECTORS.googleDrive.cancelSignIn(),
+    cancelConnect: cancelBrowserTrip,
     disconnect,
     chooseFolder,
     isConnected,

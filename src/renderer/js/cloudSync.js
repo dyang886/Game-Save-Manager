@@ -1,12 +1,14 @@
-import { showAlert, updateProgress, operationStartCheck, formatBackupTime } from './utility.js';
+import { showAlert, updateProgress, operationStartCheck, formatBackupTime, svgImage } from './utility.js';
 
 let cloudState = null;
 let applied = 0;
 
-// Values go in as text, never as markup, so the translation must not escape them a second time
+// Set as text, so skip i18next's escaping
 const text = (key, values = {}) => window.i18n.translate(key, { ...values, interpolation: { escapeValue: false } });
 
-// One line for wherever sync status shows: the tab bar tooltip and the settings section
+// For the status button tooltip and the settings card
+export const serviceLogo = (connector) => svgImage({ googleDrive: 'google-drive', oneDrive: 'onedrive' }[connector]);
+
 export async function cloudStatusText(state) {
     if (state.phase === 'syncing') {
         return state.progress && state.progress.total > 0
@@ -48,10 +50,11 @@ async function applyState(state) {
         showAlert('info', await window.i18n.translate('cloud.offer_notification', { game: await gameName(offer), device: offer.device }));
     });
 
-    // Labels are translated asynchronously: a newer state must not be painted over by an older one
+    // Translations are async: an older state must not paint over a newer one
     const turn = ++applied;
     const statusText = state.connector ? await cloudStatusText(state) : '';
     const offersText = await text('cloud.offers_button', { count: state.offers.length });
+    const logo = state.connector ? await serviceLogo(state.connector) : '';
     if (turn !== applied) return;
 
     const statusButton = document.getElementById('cloud-status-button');
@@ -59,8 +62,11 @@ async function applyState(state) {
     statusButton.classList.toggle('hidden', !state.connector);
     statusButton.classList.toggle('inline-flex', Boolean(state.connector));
     if (state.connector) {
-        statusIcon.className = state.phase === 'syncing' ? 'fa-solid fa-arrows-rotate fa-spin'
-            : state.error ? 'fa-solid fa-triangle-exclamation text-red-500' : 'fa-solid fa-cloud';
+        document.getElementById('cloud-status-logo').src = logo;
+        // Badge while syncing or after a failure
+        const badge = 'absolute -right-1.5 -bottom-1 text-[0.625rem] leading-none rounded-full bg-white dark:bg-gray-900';
+        statusIcon.className = state.phase === 'syncing' ? `fa-solid fa-arrows-rotate fa-spin text-blue-600 dark:text-blue-400 ${badge}`
+            : state.error ? `fa-solid fa-circle-exclamation text-red-500 ${badge}` : 'hidden';
         statusButton.title = statusText;
     }
 

@@ -131,7 +131,7 @@ async function updateDatabase() {
             throw new Error("Request failed.");
         }
 
-        // The server's ETag is the file's MD5, so an unchanged database is answered with an empty 304
+        // The ETag is the file's MD5, so an unchanged database gets a 304
         const ifNoneMatch = fs.existsSync(dbPath) ? `"${await fileMd5(dbPath)}"` : null;
 
         let lastPercent = -1;
@@ -799,12 +799,12 @@ async function fillRegistryPathUid(templatedPath, basePath, placeholderMappings)
 // ======================================================================
 // Backing up
 // ======================================================================
-// sidelined marks a copy kept before a restore replaces the save: history, not the current save
+// sidelined: a pre-restore copy, not the current save
 async function backupGame(gameObj, { sidelined = false } = {}) {
     const gameBackupPath = path.join(getSettings().backupPath, gameObj.wiki_page_id.toString());
     const device = getDevice();
 
-    // Named by the minute, plus a device tag so two devices never share a folder
+    // The device tag keeps same-minute backups of two devices apart
     const backupInstanceFolder = moment().format('YYYY-MM-DD_HH-mm') + (device ? `_${device.id.slice(0, 4)}` : '');
     const backupInstancePath = path.join(gameBackupPath, backupInstanceFolder);
 
