@@ -481,7 +481,7 @@
                                 <p data-i18n="cloud.storage" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
                                     <span class="text-content select-none">Storage</span>
                                 </p>
-                                <div id="settings-cloud-storage" role="radiogroup" class="grid grid-cols-2 gap-3 mb-4">
+                                <div id="settings-cloud-storage" role="radiogroup" class="grid grid-cols-3 gap-3 mb-4">
                                     <button type="button" role="radio" aria-checked="false" data-storage="googleDrive"
                                         class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
                                         <img data-svg="google-drive" alt="" class="size-7 shrink-0">
@@ -491,6 +491,11 @@
                                         class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
                                         <img data-svg="onedrive" alt="" class="size-7 shrink-0">
                                         <span data-i18n="cloud.storage_oneDrive"><span class="text-content">OneDrive</span></span>
+                                    </button>
+                                    <button type="button" role="radio" aria-checked="false" data-storage="dropbox"
+                                        class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
+                                        <img data-svg="dropbox" alt="" class="size-7 shrink-0">
+                                        <span data-i18n="cloud.storage_dropbox"><span class="text-content">Dropbox</span></span>
                                     </button>
                                 </div>
 
@@ -503,6 +508,11 @@
                                     class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
                                     <img data-svg="microsoft" alt="" class="inline-block size-4.5 mr-2 -mt-0.5">
                                     <span class="text-content">Sign in with Microsoft</span>
+                                </button>
+                                <button type="button" data-cloud-sign-in="dropbox" data-i18n="cloud.dropbox_sign_in"
+                                    class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
+                                    <img data-svg="dropbox" alt="" class="inline-block size-4.5 mr-2 -mt-0.5">
+                                    <span class="text-content">Sign in with Dropbox</span>
                                 </button>
                                 <div id="settings-cloud-waiting" class="hidden items-center gap-3 mb-5 text-sm text-gray-600 dark:text-gray-300">
                                     <i class="fa-solid fa-circle-notch fa-spin"></i>
@@ -526,20 +536,6 @@
                                         <div id="settings-cloud-status" class="mt-1 text-sm text-gray-500 dark:text-gray-400 break-all"></div>
                                     </div>
                                 </div>
-                                <div id="settings-cloud-destination" class="hidden flex-wrap items-center gap-2 mt-4">
-                                    <span data-i18n="cloud.folder_destination" class="me-1 text-sm text-gray-600 dark:text-gray-300"><span class="text-content select-none">Move the backups folder to:</span></span>
-                                    <button type="button" id="settings-cloud-folder-top" data-i18n="cloud.folder_top" class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-                                        <i class="fa-solid fa-house mr-1"></i>
-                                        <span class="text-content">Root Folder</span>
-                                    </button>
-                                    <button type="button" id="settings-cloud-folder-pick" data-i18n="cloud.folder_pick" class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-                                        <i class="fa-solid fa-folder-open mr-1"></i>
-                                        <span class="text-content">Choose a Folder</span>
-                                    </button>
-                                    <button type="button" id="settings-cloud-destination-cancel" data-i18n="cloud.cancel" class="select-none font-medium rounded-lg text-sm px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600">
-                                        <span class="text-content">Cancel</span>
-                                    </button>
-                                </div>
                                 <div id="settings-cloud-choosing" class="hidden items-center gap-3 mt-4 text-sm text-gray-600 dark:text-gray-300">
                                     <i class="fa-solid fa-circle-notch fa-spin"></i>
                                     <span data-i18n="cloud.choose_folder_waiting"><span class="text-content select-none">Choose a folder in your browser...</span></span>
@@ -547,10 +543,6 @@
                                         class="select-none font-medium rounded-lg text-sm px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600">
                                         <span class="text-content">Cancel</span>
                                     </button>
-                                </div>
-                                <div id="settings-cloud-moving" class="hidden items-center gap-3 mt-4 text-sm text-gray-600 dark:text-gray-300">
-                                    <i class="fa-solid fa-circle-notch fa-spin"></i>
-                                    <span data-i18n="cloud.moving_folder"><span class="text-content select-none">Moving the backups folder...</span></span>
                                 </div>
                                 <div id="settings-cloud-actions" class="flex flex-wrap gap-2 mt-4">
                                     <button type="button" id="settings-cloud-sync-now" data-i18n="cloud.sync_now"

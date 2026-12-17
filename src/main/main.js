@@ -475,9 +475,9 @@ ipcMain.handle('cloud-connect', async (event, connectorId) => {
     }
 });
 
-ipcMain.handle('cloud-choose-folder', async (event, options = {}) => {
+ipcMain.handle('cloud-choose-folder', async () => {
     try {
-        await cloudSync.chooseFolder({ top: Boolean(options.top) });
+        await cloudSync.chooseFolder();
         showMainWindow();
         return null;
     } catch (error) {

@@ -7,8 +7,7 @@ const { pipeline } = require('stream/promises');
 const i18next = require('i18next');
 
 const { ONEDRIVE_CLIENT_ID = '' } = require('../secret_config');
-const { request, sleep, signInRequired, tokenStore, pkce, browserTrip, HTML, page } = require('./shared');
-const { readSvg } = require('../global');
+const { request, sleep, signInRequired, tokenStore, pkce, browserTrip, chooseFolderInBrowser, HTML, page } = require('./shared');
 
 // A public client: no secret
 const client = { id: ONEDRIVE_CLIENT_ID };
@@ -111,83 +110,6 @@ async function signIn() {
     };
 }
 
-// Folder browser page; listings come from this machine, so the token never reaches the browser
-function folderPage(secret) {
-    const settings = {
-        secret,
-        top: i18next.t('cloud.storage_oneDrive'),
-        title: i18next.t('cloud.picker_title'),
-        choose: i18next.t('cloud.folder_choose_this'),
-        cancel: i18next.t('cloud.cancel'),
-        empty: i18next.t('cloud.no_folders_here'),
-        failed: i18next.t('cloud.folders_failed'),
-        inside: i18next.t('cloud.folder_inside_itself'),
-        picked: i18next.t('cloud.folder_picked'),
-        none: i18next.t('cloud.no_folder_chosen'),
-        close: i18next.t('cloud.close_tab'),
-    };
-    const folderIcon = readSvg('folder') && `data:image/svg+xml,${encodeURIComponent(readSvg('folder'))}`;
-    return page({
-        state: 'working',
-        title: settings.title,
-        body: `<style>
-    main:not([data-state="choosing"]) .choosing { display: none; }
-    .choosing { margin-top: 1rem; text-align: left; }
-    .choosing button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-    #trail { display: flex; flex-wrap: wrap; gap: .15rem .35rem; margin-bottom: .6rem; font-size: .95rem; }
-    #trail button { padding: 0; color: var(--working); }
-    #trail button:last-child { color: var(--text); font-weight: 600; cursor: default; }
-    #trail button + button::before { content: "\\203A"; margin-right: .35rem; color: var(--quiet); font-weight: 400; }
-    #folders { height: min(18rem, 45vh); overflow-y: auto; border: 1px solid var(--line); border-radius: .5rem; }
-    #folders.loading { opacity: .5; pointer-events: none; }
-    #folders button { position: relative; display: block; width: 100%; padding: .6rem .75rem .6rem 2.6rem; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
-    #folders button:hover { background: var(--page); }
-    ${folderIcon && `#folders button::before { content: ""; position: absolute; left: .8rem; top: 50%; width: 1.2rem; height: 1.2rem; transform: translateY(-50%);
-        background: var(--working); -webkit-mask: url("${folderIcon}") center / contain no-repeat; mask: url("${folderIcon}") center / contain no-repeat; }`}
-    #folders span { display: block; padding: 1rem; color: var(--quiet); text-align: center; }
-    .choosing footer { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
-    .choosing footer button { padding: .55rem 1rem; border-radius: .5rem; font-weight: 600; }
-    #cancel { color: var(--quiet); }
-    #cancel:hover { background: var(--page); }
-    #choose { background: var(--working); color: #fff; }
-    #choose:disabled { opacity: .5; cursor: default; }
-</style>
-<section class="choosing">
-    <nav id="trail"></nav>
-    <div id="folders"></div>
-    <footer><button type="button" id="cancel"></button><button type="button" id="choose"></button></footer>
-</section>`,
-        script: `const settings = ${JSON.stringify(settings).replace(/</g, '\\u003c')};
-const list = document.getElementById('folders'), crumbs = document.getElementById('trail'), choose = document.getElementById('choose'), cancel = document.getElementById('cancel');
-const button = (text, act) => Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick: act });
-const note = (text) => Object.assign(document.createElement('span'), { textContent: text });
-const finish = (answer, state, title) => { fetch('/' + settings.secret + '/done?' + new URLSearchParams(answer)); show(state, title, settings.close); };
-let trail = [];
-
-async function open(path) {
-    list.classList.add('loading');
-    const response = await fetch('/' + settings.secret + '/folders?id=' + encodeURIComponent(path[path.length - 1].id)).catch(() => null);
-    const folders = response && response.ok ? await response.json() : null;
-    trail = path;
-    // Not into itself or anything inside it
-    const inside = trail.some(folder => folder.app);
-    crumbs.replaceChildren(...trail.map((folder, depth) => button(folder.name, () => depth < trail.length - 1 && open(trail.slice(0, depth + 1)))));
-    list.replaceChildren(...(!folders ? [note(settings.failed)] : folders.length === 0 ? [note(settings.empty)]
-        : folders.map(folder => button(folder.name, () => open([...trail, folder])))));
-    list.classList.remove('loading');
-    list.scrollTop = 0;
-    choose.disabled = !folders || inside;
-    show('choosing', settings.title, inside ? settings.inside : '');
-}
-
-cancel.textContent = settings.cancel;
-cancel.onclick = () => finish({ error: 'none' }, 'stopped', settings.none);
-choose.textContent = settings.choose;
-choose.onclick = () => finish({ id: trail[trail.length - 1].id || 'root' }, 'done', settings.picked);
-open([{ id: '', name: settings.top }]);`,
-    });
-}
-
 // ======================================================================
 // The connector
 // ======================================================================
@@ -204,7 +126,7 @@ module.exports = function oneDriveConnector() {
     }
 
     async function accessToken() {
-        // Sign-ins from before Files.ReadWrite
+        // A sign-in made for other permissions
         if (tokens && tokens.scope !== SCOPE) throw signInRequired();
         if (tokens && tokens.refresh && (!tokens.access || Date.now() > tokens.expires - 60000)) {
             renewing = renewing || renew().finally(() => { renewing = null; });
@@ -264,8 +186,9 @@ module.exports = function oneDriveConnector() {
     // Created under "Apps" on first use and found wherever it is moved or renamed
     async function appFolder() {
         const item = await json(`${root()}?$select=id,name,webUrl,parentReference`);
-        const above = decodeURIComponent(((item.parentReference || {}).path || '').split(':').slice(1).join(':').split('/').pop());
-        const shown = { name: item.name, parent: above || null, url: item.webUrl };
+        // The parent's path, as "/drive/root:/Some/Folder"
+        const parents = ((item.parentReference || {}).path || '').split(':').slice(1).join(':').split('/').filter(Boolean).map(decodeURIComponent);
+        const shown = { name: item.name, parents, url: item.webUrl };
         if (tokens && JSON.stringify(shown) !== JSON.stringify(tokens.folder)) {
             tokens = { ...tokens, folder: shown };
             store.save(tokens);
@@ -418,39 +341,36 @@ module.exports = function oneDriveConnector() {
         },
 
         // Moves the app's folder to one chosen in the browser, the root included
-        pickerHasTop: true,
         async chooseFolder() {
             const folder = await appFolder();
             const drive = `${endpoints.api}/me/drive`;
             const item = (id) => `${drive}/${id === 'root' ? 'root' : `items/${encodeURIComponent(id)}`}`;
 
-            // A secret path, so only the opened tab finds the page
-            const secret = pkce().state;
-            const target = await browserTrip(async (url, res, resolve, reject) => {
-                if (url.pathname === `/${secret}`) {
-                    res.writeHead(200, HTML).end(folderPage(secret));
-                } else if (url.pathname === `/${secret}/folders`) {
-                    try {
-                        const found = [];
-                        for (let next = `${item(url.searchParams.get('id') || 'root')}/children?$select=id,name,folder&$top=200`; next;) {
-                            const batch = await json(next);
-                            found.push(...(batch.value || []).filter(entry => entry.folder)
-                                .map(({ id, name }) => ({ id, name, ...(id === folder.id && { app: true }) })));
-                            next = batch['@odata.nextLink'];
-                        }
-                        found.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-                        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(found));
-                    } catch {
-                        res.writeHead(502).end();
+            const target = await chooseFolderInBrowser({
+                top: i18next.t('cloud.storage_oneDrive'),
+                list: async (id) => {
+                    const found = [];
+                    for (let next = `${item(id || 'root')}/children?$select=id,name,folder&$top=200`; next;) {
+                        const batch = await json(next);
+                        found.push(...(batch.value || []).filter(entry => entry.folder)
+                            .map(({ id: folderId, name }) => ({ id: folderId, name, ...(folderId === folder.id && { app: true }) })));
+                        next = batch['@odata.nextLink'];
                     }
-                } else if (url.pathname === `/${secret}/done`) {
-                    res.writeHead(204, { Connection: 'close' }).end();
-                    const id = url.searchParams.get('id');
-                    id ? resolve(id) : reject(new Error(i18next.t('cloud.no_folder_chosen')));
-                } else {
-                    res.writeHead(404).end();
-                }
-            }, port => shell.openExternal(`http://localhost:${port}/${secret}`));
+                    return found;
+                },
+                make: async (id, name) => {
+                    const made = await json(`${item(id || 'root')}/children`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
+                    }, [201]).catch((error) => {
+                        if (error.status === 409) return { error: i18next.t('cloud.folder_name_taken') };
+                        if (error.status === 400) return { error: i18next.t('cloud.folder_name_invalid') };
+                        throw error;
+                    });
+                    return made.error ? made : { id: made.id, name: made.name };
+                },
+            });
 
             // The page refuses these too
             let destination = null;
@@ -465,6 +385,8 @@ module.exports = function oneDriveConnector() {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ parentReference: { id: destination } }),
+                }).catch((error) => {
+                    throw error.status === 409 ? new Error(i18next.t('cloud.folder_name_taken')) : error;
                 });
             }
             await appFolder();

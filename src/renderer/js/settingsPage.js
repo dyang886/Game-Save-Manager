@@ -16,7 +16,7 @@ const ACCOUNT_LABELS = {
 const element = (id) => document.getElementById(`settings-${id}`);
 
 let cloudState = null;
-let folderChange = null;  // card row shown while the folder moves
+let choosingFolder = false;  // while the browser has the folder page
 
 window.api.receive('open-settings-modal', () => {
     showSettingsModal();
@@ -87,10 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
     element('cloud-open-folder').addEventListener('click', () => window.api.send('cloud-open-folder'));
     element('cloud-choose-cancel').addEventListener('click', () => window.api.send('cloud-cancel-connect'));
 
-    element('cloud-change-folder').addEventListener('click', () => (cloudState.pickerHasTop ? changeFolder(false) : showCloudRow('destination')));
-    element('cloud-destination-cancel').addEventListener('click', () => showCloudRow('actions'));
-    element('cloud-folder-top').addEventListener('click', () => changeFolder(true));
-    element('cloud-folder-pick').addEventListener('click', () => changeFolder(false));
+    element('cloud-change-folder').addEventListener('click', changeFolder);
     element('cloud-sync-now').addEventListener('click', () => window.api.send('cloud-sync-now'));
 
     element('auto-detect-paths').addEventListener('click', async () => {
@@ -134,17 +131,17 @@ function selectStorage(storage, waiting = false) {
 
 // The connected card shows one of these rows at a time
 function showCloudRow(name) {
-    for (const row of ['actions', 'destination', 'choosing', 'moving']) {
+    for (const row of ['actions', 'choosing']) {
         element(`cloud-${row}`).classList.toggle('hidden', row !== name);
         element(`cloud-${row}`).classList.toggle('flex', row === name);
     }
 }
 
-async function changeFolder(top) {
-    folderChange = top ? 'moving' : 'choosing';
-    showCloudRow(folderChange);
-    const error = await window.api.invoke('cloud-choose-folder', { top });
-    folderChange = null;
+async function changeFolder() {
+    choosingFolder = true;
+    showCloudRow('choosing');
+    const error = await window.api.invoke('cloud-choose-folder');
+    choosingFolder = false;
     showCloudRow('actions');
 
     const plain = { interpolation: { escapeValue: false } };
@@ -156,7 +153,8 @@ async function changeFolder(top) {
     }
 }
 
-const locationText = (location) => (location.parent ? `${location.parent} / ${location.name}` : location.name);
+// Sign-ins saved before full paths have none until the next sync
+const locationText = (location) => [...(location.parents || []), location.name].join(' / ');
 
 function setWaitingForSignIn(waiting) {
     selectStorage(chosenStorage(), waiting);
@@ -259,7 +257,7 @@ async function showSettingsModal(section = 'general') {
         settings.gameInstalls.forEach(addGameInstallPath);
     }
 
-    showCloudRow(folderChange || 'actions');
+    showCloudRow(choosingFolder ? 'choosing' : 'actions');
     const offered = storageChoices().map(choice => choice.dataset.storage);
     selectStorage(offered.includes(settings.cloudConnector) ? settings.cloudConnector : offered[0]);
     setWaitingForSignIn(false);

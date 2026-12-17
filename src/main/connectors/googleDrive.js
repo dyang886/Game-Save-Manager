@@ -7,13 +7,13 @@ const { pipeline } = require('stream/promises');
 const i18next = require('i18next');
 
 const { GOOGLE_DRIVE_CLIENT_ID = '', GOOGLE_DRIVE_CLIENT_SECRET = '' } = require('../secret_config');
-const { APP_NAME, request, sleep, signInRequired, tokenStore, pkce, browserTrip, HTML, page } = require('./shared');
+const { APP_NAME, request, sleep, signInRequired, tokenStore, pkce, browserTrip, chooseFolderInBrowser, HTML, page } = require('./shared');
 
 // Google does not treat a desktop app's secret as secret
 const client = { id: GOOGLE_DRIVE_CLIENT_ID, secret: GOOGLE_DRIVE_CLIENT_SECRET };
 
-// Only files this app created or the user picked
-const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// Full Drive access, so Change Folder can list and make folders anywhere
+const SCOPE = 'https://www.googleapis.com/auth/drive';
 const ROOT_NAME = APP_NAME;
 // Marks the app's folder, so it is found wherever it is moved or renamed
 const ROOT_MARK = { gsm: 'root' };
@@ -75,7 +75,7 @@ async function signIn() {
             title: i18next.t(granted ? 'cloud.sign_in_done' : 'cloud.sign_in_cancelled'),
             detail: i18next.t('cloud.close_tab'),
         }));
-        granted ? resolve(granted) : reject(new Error(url.searchParams.get('error') || 'access_denied'));
+        granted ? resolve(granted) : reject(new Error(i18next.t('cloud.sign_in_cancelled')));
     }, (port) => {
         redirectUri = `http://127.0.0.1:${port}`;
         shell.openExternal(`${endpoints.auth}?${new URLSearchParams({
@@ -90,62 +90,11 @@ async function signIn() {
     });
 
     const granted = await tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri });
-    return { refresh: granted.refresh_token, access: granted.access_token, expires: Date.now() + granted.expires_in * 1000 };
-}
-
-// Google's folder picker, served from this machine on the existing sign-in
-function pickFolder(accessToken) {
-    const settings = {
-        token: accessToken,
-        // The Drive app id is the Cloud project number, which prefixes the client id
-        appId: client.id.split('-')[0],
-        locale: (i18next.language || 'en').replace('_', '-'),
-        title: i18next.t('cloud.picker_title'),
-        picked: i18next.t('cloud.folder_picked'),
-        none: i18next.t('cloud.no_folder_chosen'),
-        failed: i18next.t('cloud.picker_failed'),
-        close: i18next.t('cloud.close_tab'),
-    };
-    const picker = page({
-        state: 'working',
-        title: i18next.t('cloud.picker_loading'),
-        script: `const settings = ${JSON.stringify(settings).replace(/</g, '\\u003c')};
-const finish = (answer, state, title) => { fetch(location.pathname + '/done?' + new URLSearchParams(answer)); show(state, title, settings.close); };
-const start = () => gapi.load('picker', () => {
-    try {
-        const view = new google.picker.DocsView(google.picker.ViewId.DOCS).setParent('root').setIncludeFolders(true)
-            .setSelectFolderEnabled(true).setMimeTypes('${FOLDER_TYPE}').setMode(google.picker.DocsViewMode.LIST);
-        const builder = new google.picker.PickerBuilder().addView(view)
-            .setOAuthToken(settings.token).setAppId(settings.appId).setLocale(settings.locale).setTitle(settings.title)
-            .setCallback((data) => {
-                const action = data[google.picker.Response.ACTION];
-                if (action === google.picker.Action.PICKED) {
-                    finish({ id: data[google.picker.Response.DOCUMENTS][0][google.picker.Document.ID] }, 'done', settings.picked);
-                } else if (action === google.picker.Action.CANCEL) {
-                    finish({ error: 'none' }, 'stopped', settings.none);
-                }
-            });
-        builder.build().setVisible(true);
-        show('working', settings.title);
-    } catch (error) {
-        finish({ error: 'failed' }, 'stopped', settings.failed);
+    // Google's consent screen lets the user untick Drive access
+    if (!(granted.scope || '').split(' ').includes(SCOPE)) {
+        throw new Error(i18next.t('cloud.access_not_allowed', { storage: i18next.t('cloud.storage_googleDrive') }));
     }
-});`,
-    }) + `<script async defer src="https://apis.google.com/js/api.js" onload="start()" onerror="finish({ error: 'failed' }, 'stopped', settings.failed)"></script>`;
-
-    // A secret path, so only the opened tab finds the page
-    const secret = pkce().state;
-    return browserTrip((url, res, resolve, reject) => {
-        if (url.pathname === `/${secret}`) {
-            res.writeHead(200, HTML).end(picker);
-        } else if (url.pathname === `/${secret}/done`) {
-            res.writeHead(204, { Connection: 'close' }).end();
-            const id = url.searchParams.get('id');
-            id ? resolve(id) : reject(new Error(i18next.t(url.searchParams.get('error') === 'failed' ? 'cloud.picker_failed' : 'cloud.no_folder_chosen')));
-        } else {
-            res.writeHead(404).end();
-        }
-    }, port => shell.openExternal(`http://localhost:${port}/${secret}`));
+    return { refresh: granted.refresh_token, access: granted.access_token, expires: Date.now() + granted.expires_in * 1000, scope: SCOPE };
 }
 
 // ======================================================================
@@ -156,7 +105,8 @@ module.exports = function googleDriveConnector() {
     let index = null;  // key -> { id, folder }, as last listed
 
     async function accessToken() {
-        if (!tokens || !tokens.refresh) throw signInRequired();
+        // A sign-in made for other permissions
+        if (!tokens || !tokens.refresh || tokens.scope !== SCOPE) throw signInRequired();
 
         if (!tokens.access || Date.now() > tokens.expires - 60000) {
             const renewed = await tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens.refresh });
@@ -208,84 +158,98 @@ module.exports = function googleDriveConnector() {
         q: `${condition} and mimeType = '${FOLDER_TYPE}' and trashed = false`, orderBy: 'createdTime', fields: 'files(id)',
     })}`)).files;
 
-    // The marked folder, else an unmarked one at the top from older versions, else a new one; the oldest wins
+    // The marked folder, the oldest if there are several, else a new one
     async function rootId() {
         // Connected in settings, but the sign-in file is gone or unreadable
         if (!tokens) throw signInRequired();
         if (tokens.root) return tokens.root;
 
-        const [found] = [...await folders(MARKED), ...await folders(`name = '${ROOT_NAME}' and 'root' in parents`)];
+        const [found] = await folders(MARKED);
 
         tokens = { ...tokens, root: found ? found.id : await createFolder(ROOT_NAME, null, ROOT_MARK), folder: null };
         store.save(tokens);
         return tokens.root;
     }
 
-    // Drive addresses files by id: read the tree once and rebuild paths from parents
+    // Everything directly inside these folders, a few dozen folders to a query
+    async function children(ids, foldersOnly = false) {
+        const found = [];
+        for (let at = 0; at < ids.length; at += 40) {
+            const inside = ids.slice(at, at + 40).map(id => `'${id}' in parents`).join(' or ');
+            let pageToken;
+            do {
+                const page = await json(`${endpoints.api}/files?${new URLSearchParams({
+                    q: `(${inside})${foldersOnly ? ` and mimeType = '${FOLDER_TYPE}'` : ''} and trashed = false`,
+                    fields: 'nextPageToken, files(id, name, mimeType, parents, size, modifiedTime, md5Checksum)',
+                    pageSize: '1000',
+                    ...(pageToken && { pageToken }),
+                })}`);
+                found.push(...page.files);
+                pageToken = page.nextPageToken;
+            } while (pageToken);
+        }
+        return found;
+    }
+
+    // The folder's name and the names above it, up to My Drive
+    async function remember(folder) {
+        const parents = [];
+        for (let id = (folder.parents || [])[0]; id && parents.length < 32;) {
+            // Out of reach when shared from another account
+            const above = await json(`${endpoints.api}/files/${id}?fields=name,parents`).catch(() => null);
+            if (!above || !above.parents) break;
+            parents.unshift(above.name);
+            id = above.parents[0];
+        }
+        const shown = { name: folder.name, parents };
+        if (JSON.stringify(shown) !== JSON.stringify(tokens.folder)) {
+            tokens = { ...tokens, folder: shown };
+            store.save(tokens);
+        }
+    }
+
+    // Reads only the app's folder, a level at a time; Drive addresses files by id, so keys are rebuilt from parents
     async function list() {
         let root = await rootId();
-        const entries = [];
-        let pageToken;
-        do {
-            const page = await json(`${endpoints.api}/files?${new URLSearchParams({
-                q: 'trashed = false',
-                fields: 'nextPageToken, files(id, name, mimeType, parents, size, modifiedTime, md5Checksum, appProperties)',
-                pageSize: '1000',
-                ...(pageToken && { pageToken }),
-            })}`);
-            entries.push(...page.files);
-            pageToken = page.nextPageToken;
-        } while (pageToken);
-
-        const byId = new Map(entries.map(entry => [entry.id, entry]));
-        if (!byId.has(root)) {
+        const response = await call(`${endpoints.api}/files/${root}?fields=name,parents,trashed`, {}, [200, 404]);
+        let folder = response.status === 200 ? await response.json() : null;
+        if (!folder || folder.trashed) {
             // Deleted in Drive: start a new folder
             tokens = { ...tokens, root: null };
             root = await rootId();
+            folder = await json(`${endpoints.api}/files/${root}?fields=name,parents`);
         }
+        await remember(folder);
 
-        const folder = byId.get(root);
-        if (folder) {
-            if (!(folder.appProperties || {}).gsm) await update(root, {}, { appProperties: ROOT_MARK });
-
-            // The parent is only visible when the user picked it
-            const parent = byId.get((folder.parents || [])[0]);
-            const shown = { name: folder.name, parent: parent ? parent.name : null };
-            if (JSON.stringify(shown) !== JSON.stringify(tokens.folder)) {
-                tokens = { ...tokens, folder: shown };
-                store.save(tokens);
-            }
-        }
-        const keyOf = (entry) => {
-            const names = [];
-            for (let current = entry; current; current = byId.get((current.parents || [])[0])) {
-                if (current.id === root) return names.join('/');
-                names.unshift(current.name);
-                if (names.length > 20) break;
-            }
-            return null;
-        };
-
-        index = new Map();
+        const found = new Map();
         const files = new Map();
         const folders = [];
-        for (const entry of entries) {
-            const key = keyOf(entry);
-            if (!key) continue;
+        const keys = new Map([[root, '']]);
+        for (let level = [root], depth = 0; level.length && depth < 20; depth++) {
+            const next = [];
+            for (const entry of await children(level)) {
+                const above = keys.get((entry.parents || []).find(id => keys.has(id)));
+                const key = above ? `${above}/${entry.name}` : entry.name;
 
-            if (entry.mimeType === FOLDER_TYPE) {
-                if (!index.has(key)) {
-                    index.set(key, { id: entry.id, folder: true });
-                    folders.push({ key, folder: true });
+                if (entry.mimeType === FOLDER_TYPE) {
+                    if (keys.has(entry.id)) continue;
+                    keys.set(entry.id, key);
+                    next.push(entry.id);
+                    if (!found.has(key)) {
+                        found.set(key, { id: entry.id, folder: true });
+                        folders.push({ key, folder: true });
+                    }
+                    continue;
                 }
-                continue;
+                // Drive allows duplicate names; the later file wins
+                const modified = Date.parse(entry.modifiedTime) || 0;
+                if (files.has(key) && files.get(key).modified >= modified) continue;
+                found.set(key, { id: entry.id });
+                files.set(key, { key, size: Number(entry.size) || 0, modified, version: entry.md5Checksum || entry.modifiedTime });
             }
-            // Drive allows duplicate names; the later file wins
-            const modified = Date.parse(entry.modifiedTime) || 0;
-            if (files.has(key) && files.get(key).modified >= modified) continue;
-            index.set(key, { id: entry.id });
-            files.set(key, { key, size: Number(entry.size) || 0, modified, version: entry.md5Checksum || entry.modifiedTime });
+            level = next;
         }
+        index = found;
         return [...files.values(), ...folders];
     }
 
@@ -376,7 +340,7 @@ module.exports = function googleDriveConnector() {
         async check({ interactive = false } = {}) {
             if (!client.id) throw new Error(i18next.t('cloud.storage_unavailable', { storage: i18next.t('cloud.storage_googleDrive') }));
 
-            if (!tokens || !tokens.refresh) {
+            if (!tokens || !tokens.refresh || tokens.scope !== SCOPE) {
                 if (!interactive) throw signInRequired();
                 tokens = await signIn();
                 store.save(tokens);
@@ -386,27 +350,35 @@ module.exports = function googleDriveConnector() {
             return { account: about.user.emailAddress };
         },
 
-        // Moves the app's folder into one picked in the browser, or to the root, which the picker cannot offer
-        async chooseFolder({ top = false } = {}) {
+        // Moves the app's folder to one chosen in the browser, the root included
+        async chooseFolder() {
             const root = await rootId();
-            const target = top ? 'root' : await pickFolder(await accessToken());
+            const target = await chooseFolderInBrowser({
+                top: i18next.t('cloud.storage_googleDrive'),
+                list: async (id) => (await children([id || 'root'], true))
+                    .map(({ id: folderId, name }) => ({ id: folderId, name, ...(folderId === root && { app: true }) })),
+                make: async (id, name) => {
+                    // Drive allows two folders of one name; refused here as elsewhere
+                    if ((await children([id || 'root'], true)).some(folder => folder.name === name)) return { error: i18next.t('cloud.folder_name_taken') };
+                    return { id: await createFolder(name, id || 'root'), name };
+                },
+            });
 
             if (!index) await list();
             if (target === root || [...index.values()].some(entry => entry.id === target)) {
                 throw new Error(i18next.t('cloud.folder_inside_itself'));
             }
-            // The root's id is hidden from this scope, so check what is at the top
-            const there = top && (await folders(`${MARKED} and 'root' in parents`)).some(folder => folder.id === root);
+            const destination = target === 'root' ? (await json(`${endpoints.api}/files/root?fields=id`)).id : target;
             const { parents = [] } = await json(`${endpoints.api}/files/${root}?fields=parents`);
-            if (!there && !parents.includes(target)) {
-                await update(root, { addParents: target, removeParents: parents.join(',') });
+            if (!parents.includes(destination)) {
+                await update(root, { addParents: destination, removeParents: parents.join(',') });
             }
             await list();
         },
 
         where() {
             if (!tokens || !tokens.root) return null;
-            return { name: ROOT_NAME, parent: null, ...tokens.folder, url: `https://drive.google.com/drive/folders/${tokens.root}` };
+            return { name: ROOT_NAME, parents: [], ...tokens.folder, url: `https://drive.google.com/drive/folders/${tokens.root}` };
         },
 
         async disconnect() {

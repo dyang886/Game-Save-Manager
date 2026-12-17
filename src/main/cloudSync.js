@@ -13,6 +13,7 @@ const { cancelBrowserTrip } = require('./connectors/shared');
 const CONNECTORS = {
     googleDrive: require('./connectors/googleDrive'),
     oneDrive: require('./connectors/oneDrive'),
+    dropbox: require('./connectors/dropbox'),
 };
 
 const INFO_NAME = 'backup_info.json';
@@ -88,8 +89,6 @@ function publicState() {
         connector: cloud ? settings.cloudConnector : null,
         location: cloud && cloud.where ? cloud.where() : null,
         canChooseFolder: Boolean(cloud && cloud.chooseFolder),
-        // The picker offers the root itself, so no separate root button
-        pickerHasTop: Boolean(cloud && cloud.pickerHasTop),
         account: settings.cloudAccount,
         backupsPerGame: settings.cloudBackupsPerGame,
         device: getDevice(),
@@ -142,11 +141,11 @@ async function connect(connectorId) {
     requestSync(0);
 }
 
-async function chooseFolder(options) {
+async function chooseFolder() {
     const cloud = getConnector();
     if (!cloud || !cloud.chooseFolder) return;
 
-    await cloud.chooseFolder(options);
+    await cloud.chooseFolder();
     notify();
 }
 

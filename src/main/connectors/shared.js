@@ -1,4 +1,4 @@
-const { app, net, safeStorage } = require('electron');
+const { app, net, safeStorage, shell } = require('electron');
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -56,8 +56,8 @@ function pkce() {
     };
 }
 
-// One browser trip at a time, ending on answer, cancel or timeout
-function browserTrip(answer, open) {
+// One browser trip at a time, ending on answer, cancel or timeout; port 0 picks a free one
+function browserTrip(answer, open, port = 0) {
     if (pendingSignIn) pendingSignIn();
 
     return new Promise((resolve, reject) => {
@@ -67,12 +67,12 @@ function browserTrip(answer, open) {
             server.close();
             settle(value);
         };
-        const server = http.createServer((req, res) => answer(new URL(req.url, 'http://localhost'), res, ending(resolve), ending(reject)));
+        const server = http.createServer((req, res) => answer(new URL(req.url, 'http://localhost'), res, ending(resolve), ending(reject), req));
         const timer = setTimeout(() => ending(reject)(new Error(i18next.t('cloud.sign_in_timeout'))), SIGN_IN_TIMEOUT);
         pendingSignIn = () => ending(reject)(new Error(i18next.t('cloud.sign_in_cancelled')));
 
-        server.on('error', reject);
-        server.listen(0, '127.0.0.1', () => open(server.address().port));
+        server.on('error', (error) => ending(reject)(error.code === 'EADDRINUSE' ? new Error(i18next.t('cloud.port_in_use', { port })) : error));
+        server.listen(port, '127.0.0.1', () => open(server.address().port));
     });
 }
 
@@ -129,6 +129,162 @@ ${script}
 </script>`}`;
 }
 
+// Folder browser page; listings come from this machine, so the token never reaches the browser
+function folderPage(secret, top) {
+    const settings = {
+        secret,
+        top,
+        title: i18next.t('cloud.picker_title'),
+        choose: i18next.t('cloud.folder_choose_this'),
+        cancel: i18next.t('cloud.cancel'),
+        empty: i18next.t('cloud.no_folders_here'),
+        failed: i18next.t('cloud.folders_failed'),
+        inside: i18next.t('cloud.folder_inside_itself'),
+        picked: i18next.t('cloud.folder_picked'),
+        none: i18next.t('cloud.no_folder_chosen'),
+        close: i18next.t('cloud.close_tab'),
+        newFolder: i18next.t('cloud.new_folder'),
+        folderName: i18next.t('cloud.folder_name'),
+        create: i18next.t('cloud.create'),
+        createFailed: i18next.t('cloud.folder_create_failed'),
+    };
+    const folderIcon = readSvg('folder') && `data:image/svg+xml,${encodeURIComponent(readSvg('folder'))}`;
+    return page({
+        state: 'working',
+        title: settings.title,
+        body: `<style>
+    main:not([data-state="choosing"]) .choosing { display: none; }
+    .choosing { margin-top: 1rem; text-align: left; }
+    .choosing button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+    #trail { display: flex; flex-wrap: wrap; gap: .15rem .35rem; margin-bottom: .6rem; font-size: .95rem; }
+    #trail button { padding: 0; color: var(--working); }
+    #trail button:last-child { color: var(--text); font-weight: 600; cursor: default; }
+    #trail button + button::before { content: "\\203A"; margin-right: .35rem; color: var(--quiet); font-weight: 400; }
+    #folders { height: min(18rem, 45vh); overflow-y: auto; border: 1px solid var(--line); border-radius: .5rem; }
+    #folders.loading { opacity: .5; pointer-events: none; }
+    #folders > button { position: relative; display: block; width: 100%; padding: .6rem .75rem .6rem 2.6rem; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
+    #folders > button:hover { background: var(--page); }
+    ${folderIcon && `#folders > button::before, #naming::before { content: ""; position: absolute; left: .8rem; top: 50%; width: 1.2rem; height: 1.2rem; transform: translateY(-50%);
+        background: var(--working); -webkit-mask: url("${folderIcon}") center / contain no-repeat; mask: url("${folderIcon}") center / contain no-repeat; }`}
+    #folders span { display: block; padding: 1rem; color: var(--quiet); text-align: center; }
+    #naming { position: relative; display: flex; gap: .5rem; padding: .45rem .75rem .45rem 2.6rem; border-bottom: 1px solid var(--line); }
+    #naming input { flex: 1; min-width: 0; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--page); color: var(--text); font: inherit; }
+    #naming input:focus { outline: 2px solid var(--working); outline-offset: -1px; }
+    #naming button { padding: .3rem .8rem; border-radius: .375rem; background: var(--working); color: #fff; font-weight: 600; }
+    #naming button:disabled { opacity: .5; cursor: default; }
+    .choosing footer { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+    .choosing footer button { padding: .55rem 1rem; border-radius: .5rem; font-weight: 600; }
+    #new { margin-right: auto; color: var(--working); }
+    #cancel { color: var(--quiet); }
+    #new:hover, #cancel:hover { background: var(--page); }
+    #new:disabled { opacity: .5; cursor: default; background: none; }
+    #choose { background: var(--working); color: #fff; }
+    #choose:disabled { opacity: .5; cursor: default; }
+</style>
+<section class="choosing">
+    <nav id="trail"></nav>
+    <div id="folders"></div>
+    <footer><button type="button" id="new"></button><button type="button" id="cancel"></button><button type="button" id="choose"></button></footer>
+</section>`,
+        script: `const settings = ${JSON.stringify(settings).replace(/</g, '\\u003c')};
+const list = document.getElementById('folders'), crumbs = document.getElementById('trail'), choose = document.getElementById('choose'), cancel = document.getElementById('cancel'), add = document.getElementById('new');
+const button = (text, act) => Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick: act });
+const note = (text) => Object.assign(document.createElement('span'), { textContent: text });
+const address = (action, query) => '/' + settings.secret + '/' + action + '?' + new URLSearchParams(query);
+const finish = (answer, state, title) => { fetch(address('done', answer)); show(state, title, settings.close); };
+let trail = [], folders = null, naming = null;
+
+function render(detail) {
+    // Not into itself or anything inside it
+    const inside = trail.some(folder => folder.app);
+    crumbs.replaceChildren(...trail.map((folder, depth) => button(folder.name, () => depth < trail.length - 1 && open(trail.slice(0, depth + 1)))));
+    const rows = folders ? folders.map(folder => button(folder.name, () => open([...trail, folder]))) : [note(settings.failed)];
+    list.replaceChildren(...(naming ? [naming] : []), ...(rows.length || naming ? rows : [note(settings.empty)]));
+    choose.disabled = add.disabled = !folders || inside;
+    show('choosing', settings.title, detail || (inside ? settings.inside : ''));
+}
+
+async function open(path) {
+    list.classList.add('loading');
+    const response = await fetch(address('folders', { id: path[path.length - 1].id })).catch(() => null);
+    folders = response && response.ok ? await response.json() : null;
+    trail = path;
+    naming = null;
+    render();
+    list.classList.remove('loading');
+    list.scrollTop = 0;
+}
+
+// A name field atop the list; the new folder opens once made
+function startNaming() {
+    const name = Object.assign(document.createElement('input'), { placeholder: settings.folderName, maxLength: 255, spellcheck: false, autocomplete: 'off' });
+    const create = Object.assign(document.createElement('button'), { type: 'submit', textContent: settings.create, disabled: true });
+    name.oninput = () => { create.disabled = !name.value.trim(); };
+    name.onkeydown = (event) => { if (event.key === 'Escape') { naming = null; render(); } };
+    naming = Object.assign(document.createElement('form'), { id: 'naming' });
+    naming.onsubmit = async (event) => {
+        event.preventDefault();
+        create.disabled = name.readOnly = true;
+        const response = await fetch(address('new', { id: trail[trail.length - 1].id, name: name.value.trim() }), { method: 'POST' }).catch(() => null);
+        const answer = response ? await response.json().catch(() => ({})) : {};
+        if (response && response.ok) return open([...trail, answer]);
+        create.disabled = name.readOnly = false;
+        show('choosing', settings.title, answer.error || settings.createFailed);
+        name.focus();
+    };
+    naming.append(name, create);
+    render();
+    list.scrollTop = 0;
+    name.focus();
+}
+
+add.textContent = settings.newFolder;
+add.onclick = () => (naming ? naming.querySelector('input').focus() : startNaming());
+cancel.textContent = settings.cancel;
+cancel.onclick = () => finish({ error: 'none' }, 'stopped', settings.none);
+choose.textContent = settings.choose;
+choose.onclick = () => finish({ id: trail[trail.length - 1].id || 'root' }, 'done', settings.picked);
+open([{ id: '', name: settings.top }]);`,
+    });
+}
+
+// Lets the user choose a folder in the browser: resolves its id, or 'root' for the top.
+// list(id) gives [{ id, name, app? }] inside id ('' for the top), app marking the backups folder;
+// make(id, name) gives { id, name }, or { error } for a refused name.
+function chooseFolderInBrowser({ top, list, make }) {
+    const sendJson = (res, status, body) => res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body));
+    // A secret path, so only the opened tab finds the page
+    const secret = pkce().state;
+    return browserTrip(async (url, res, resolve, reject, req) => {
+        if (url.pathname === `/${secret}`) {
+            res.writeHead(200, HTML).end(folderPage(secret, top));
+        } else if (url.pathname === `/${secret}/folders`) {
+            try {
+                const found = await list(url.searchParams.get('id') || '');
+                found.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+                sendJson(res, 200, found);
+            } catch {
+                res.writeHead(502).end();
+            }
+        } else if (url.pathname === `/${secret}/new` && req.method === 'POST') {
+            const name = (url.searchParams.get('name') || '').trim();
+            if (!name || /[\\/]/.test(name) || /^\.+$/.test(name)) return sendJson(res, 400, { error: i18next.t('cloud.folder_name_invalid') });
+            try {
+                const made = await make(url.searchParams.get('id') || '', name);
+                sendJson(res, made.error ? 400 : 200, made);
+            } catch {
+                sendJson(res, 502, { error: i18next.t('cloud.folder_create_failed') });
+            }
+        } else if (url.pathname === `/${secret}/done`) {
+            res.writeHead(204, { Connection: 'close' }).end();
+            const id = url.searchParams.get('id');
+            id ? resolve(id) : reject(new Error(i18next.t('cloud.no_folder_chosen')));
+        } else {
+            res.writeHead(404).end();
+        }
+    }, port => shell.openExternal(`http://localhost:${port}/${secret}`));
+}
+
 module.exports = {
     APP_NAME,
     request,
@@ -137,6 +293,7 @@ module.exports = {
     tokenStore,
     pkce,
     browserTrip,
+    chooseFolderInBrowser,
     cancelBrowserTrip: () => {
         if (pendingSignIn) pendingSignIn();
     },
