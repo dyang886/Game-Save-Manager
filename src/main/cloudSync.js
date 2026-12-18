@@ -14,6 +14,7 @@ const CONNECTORS = {
     googleDrive: require('./connectors/googleDrive'),
     oneDrive: require('./connectors/oneDrive'),
     dropbox: require('./connectors/dropbox'),
+    webdav: require('./connectors/webdav'),
 };
 
 const INFO_NAME = 'backup_info.json';
@@ -37,6 +38,8 @@ let syncTimer = null;
 let running = null;
 let pass = null;  // aborts the running pass
 let rerun = false;
+let choosing = false;  // the folder page is open
+let folderMove = null;  // { done, total }, total null when the move is one step
 let phase = 'idle';
 let lastError = null;
 let progress = null;
@@ -89,6 +92,8 @@ function publicState() {
         connector: cloud ? settings.cloudConnector : null,
         location: cloud && cloud.where ? cloud.where() : null,
         canChooseFolder: Boolean(cloud && cloud.chooseFolder),
+        notice: cloud && cloud.notice ? cloud.notice() : null,
+        folderMove,
         account: settings.cloudAccount,
         backupsPerGame: settings.cloudBackupsPerGame,
         device: getDevice(),
@@ -122,11 +127,12 @@ function forgetRemote() {
     state.lastSync = null;
 }
 
-async function connect(connectorId) {
+// details: what a sign-in form holds, for storage without a browser sign-in
+async function connect(connectorId, details) {
     const candidate = CONNECTORS[connectorId]();
     let account;
     try {
-        ({ account } = await candidate.check({ interactive: true }));
+        ({ account } = await candidate.check({ interactive: true, details }));
     } catch (error) {
         // Drop a half-finished sign-in so the next try starts fresh
         if (candidate.disconnect) await candidate.disconnect().catch(() => { });
@@ -141,11 +147,42 @@ async function connect(connectorId) {
     requestSync(0);
 }
 
-async function chooseFolder() {
+// Resolves true when another backups folder was chosen, which is then synced as if just connected.
+// onMoving: once the folder is chosen and moving begins.
+async function chooseFolder(onMoving = () => { }) {
     const cloud = getConnector();
-    if (!cloud || !cloud.chooseFolder) return;
+    if (!cloud || !cloud.chooseFolder) return false;
 
-    await cloud.chooseFolder();
+    // No pass while the folder may change under it
+    choosing = true;
+    if (pass) pass.abort();
+    if (running) await running.catch(() => { });
+    try {
+        const moving = (done = 0, total = null) => {
+            if (!folderMove) onMoving();
+            folderMove = { done, total };
+            notify();
+        };
+        const switched = await cloud.chooseFolder({ moving }) === 'switched';
+        if (switched) {
+            forgetRemote();
+            await saveState();
+        }
+        return switched;
+    } finally {
+        choosing = false;
+        folderMove = null;
+        requestSync(0);
+        notify();
+    }
+}
+
+// A folder chosen in the browser for a sign-in form
+const browse = (connectorId, details) => CONNECTORS[connectorId].browse(details);
+
+function dismissNotice() {
+    const cloud = getConnector();
+    if (cloud && cloud.dismissNotice) cloud.dismissNotice();
     notify();
 }
 
@@ -739,7 +776,7 @@ async function runSync() {
 
     // Wait while backups are written or the folder moves
     const busy = getStatus();
-    if (busy.backuping || busy.restoring || busy.migrating || busy.importing || busy.exporting) {
+    if (choosing || busy.backuping || busy.restoring || busy.migrating || busy.importing || busy.exporting) {
         requestSync(BUSY_DELAY);
         return;
     }
@@ -844,6 +881,8 @@ module.exports = {
     cancelConnect: cancelBrowserTrip,
     disconnect,
     chooseFolder,
+    browse,
+    dismissNotice,
     isConnected,
     sync,
     requestSync,

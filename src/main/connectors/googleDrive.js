@@ -350,13 +350,17 @@ module.exports = function googleDriveConnector() {
             return { account: about.user.emailAddress };
         },
 
-        // Moves the app's folder to one chosen in the browser, the root included
-        async chooseFolder() {
+        // Moves the app's folder to one chosen in the browser, the root included; a marked folder is switched to instead
+        async chooseFolder({ moving = () => { } } = {}) {
             const root = await rootId();
+            const marked = async (id) => ((await json(`${endpoints.api}/files/${id}?fields=appProperties`)).appProperties || {}).gsm === ROOT_MARK.gsm;
             const target = await chooseFolderInBrowser({
                 top: i18next.t('cloud.storage_googleDrive'),
-                list: async (id) => (await children([id || 'root'], true))
-                    .map(({ id: folderId, name }) => ({ id: folderId, name, ...(folderId === root && { app: true }) })),
+                note: i18next.t('cloud.folder_moves_into', { name: (tokens.folder || {}).name || ROOT_NAME }),
+                list: async (id) => {
+                    const [found, backups] = await Promise.all([children([id || 'root'], true), id ? marked(id) : false]);
+                    return { folders: found.map(({ id: folderId, name }) => ({ id: folderId, name, ...(folderId === root && { app: true }) })), backups };
+                },
                 make: async (id, name) => {
                     // Drive allows two folders of one name; refused here as elsewhere
                     if ((await children([id || 'root'], true)).some(folder => folder.name === name)) return { error: i18next.t('cloud.folder_name_taken') };
@@ -368,9 +372,17 @@ module.exports = function googleDriveConnector() {
             if (target === root || [...index.values()].some(entry => entry.id === target)) {
                 throw new Error(i18next.t('cloud.folder_inside_itself'));
             }
+            if (target !== 'root' && await marked(target)) {
+                tokens = { ...tokens, root: target, folder: null };
+                store.save(tokens);
+                index = null;
+                await list();
+                return 'switched';
+            }
             const destination = target === 'root' ? (await json(`${endpoints.api}/files/root?fields=id`)).id : target;
             const { parents = [] } = await json(`${endpoints.api}/files/${root}?fields=parents`);
             if (!parents.includes(destination)) {
+                moving();
                 await update(root, { addParents: destination, removeParents: parents.join(',') });
             }
             await list();

@@ -463,9 +463,10 @@ ipcMain.handle('update-backup-info', async (event, wikiId, backupDate, key, valu
 // ======================================================================
 ipcMain.handle('cloud-state', () => cloudSync.publicState());
 
-ipcMain.handle('cloud-connect', async (event, connectorId) => {
+// details: a sign-in form's fields, for storage signed in to without a browser
+ipcMain.handle('cloud-connect', async (event, connectorId, details) => {
     try {
-        await cloudSync.connect(connectorId);
+        await cloudSync.connect(connectorId, details);
         // Back to the front after the browser sign-in
         showMainWindow();
         return null;
@@ -477,18 +478,35 @@ ipcMain.handle('cloud-connect', async (event, connectorId) => {
 
 ipcMain.handle('cloud-choose-folder', async () => {
     try {
-        await cloudSync.chooseFolder();
-        showMainWindow();
-        return null;
+        // To the front while the folder moves, where its progress shows
+        return { switched: await cloudSync.chooseFolder(() => showMainWindow()) };
     } catch (error) {
         console.error(`Could not change the cloud folder: ${error.message}`);
-        return error.message;
+        return { error: error.message };
+    } finally {
+        showMainWindow();
     }
+});
+
+// A folder for a sign-in form, chosen in the browser
+ipcMain.handle('cloud-browse', async (event, connectorId, details) => {
+    try {
+        return { folder: await cloudSync.browse(connectorId, details) };
+    } catch (error) {
+        // Nothing to report when the user backed out
+        return { error: error.cancelled ? null : error.message };
+    } finally {
+        showMainWindow();
+    }
+});
+
+ipcMain.on('cloud-dismiss-notice', () => {
+    cloudSync.dismissNotice();
 });
 
 ipcMain.on('cloud-open-folder', () => {
     const { location } = cloudSync.publicState();
-    if (location) shell.openExternal(location.url);
+    if (location && location.url) shell.openExternal(location.url);
 });
 
 ipcMain.handle('cloud-exclude', (event, wikiIds, excluded) => cloudSync.setExcluded(wikiIds, Boolean(excluded)));

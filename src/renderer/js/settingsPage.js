@@ -74,18 +74,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('[data-cloud-sign-in]').forEach((button) => button.addEventListener('click', async () => {
         // Resolves once the browser sign-in finishes
-        setWaitingForSignIn(true);
+        setWaiting('signIn');
         const error = await window.api.invoke('cloud-connect', button.dataset.cloudSignIn);
-        setWaitingForSignIn(false);
+        setWaiting(null);
         if (error) {
             showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
         }
     }));
 
+    element('cloud-webdav').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setWaiting('connecting');
+        const error = await window.api.invoke('cloud-connect', 'webdav', webdavDetails());
+        setWaiting(null);
+        if (error) {
+            showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
+        } else {
+            element('webdav-password').value = '';
+            revealPassword(false);
+        }
+    });
+
+    element('webdav-reveal').addEventListener('click', () => revealPassword(element('webdav-password').type === 'password'));
+
+    element('webdav-browse').addEventListener('click', async () => {
+        setWaiting('browsing');
+        const { folder, error } = await window.api.invoke('cloud-browse', 'webdav', webdavDetails());
+        setWaiting(null);
+        if (folder) {
+            element('webdav-folder').value = folder;
+        } else if (error) {
+            showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
+        }
+    });
+
     element('cloud-sign-in-cancel').addEventListener('click', () => window.api.send('cloud-cancel-connect'));
     element('cloud-disconnect').addEventListener('click', () => window.api.invoke('cloud-disconnect'));
     element('cloud-open-folder').addEventListener('click', () => window.api.send('cloud-open-folder'));
     element('cloud-choose-cancel').addEventListener('click', () => window.api.send('cloud-cancel-connect'));
+    element('cloud-notice-dismiss').addEventListener('click', () => window.api.send('cloud-dismiss-notice'));
 
     element('cloud-change-folder').addEventListener('click', changeFolder);
     element('cloud-sync-now').addEventListener('click', () => window.api.send('cloud-sync-now'));
@@ -121,13 +148,24 @@ function selectSection(name) {
 const storageChoices = () => [...document.querySelectorAll('#settings-cloud-storage [data-storage]')];
 const chosenStorage = () => (storageChoices().find(choice => choice.getAttribute('aria-checked') === 'true') || storageChoices()[0]).dataset.storage;
 
-// Only the chosen storage's sign-in button, none while signing in
+// Only the chosen storage's sign-in button, none while signing in; WebDAV has a form instead
 function selectStorage(storage, waiting = false) {
     storageChoices().forEach(choice => choice.setAttribute('aria-checked', String(choice.dataset.storage === storage)));
     document.querySelectorAll('[data-cloud-sign-in]').forEach((button) => {
         button.classList.toggle('hidden', waiting || button.dataset.cloudSignIn !== storage);
     });
+    element('cloud-webdav').classList.toggle('hidden', storage !== 'webdav');
 }
+
+async function revealPassword(shown) {
+    const button = element('webdav-reveal');
+    element('webdav-password').type = shown ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(shown));
+    button.querySelector('i').className = `fa-solid ${shown ? 'fa-eye-slash' : 'fa-eye'}`;
+    button.title = button.ariaLabel = await window.i18n.translate(shown ? 'cloud.hide_password' : 'cloud.show_password');
+}
+
+const webdavDetails = () => Object.fromEntries(['url', 'username', 'password', 'folder'].map(field => [field, element(`webdav-${field}`).value]));
 
 // The connected card shows one of these rows at a time
 function showCloudRow(name) {
@@ -140,27 +178,39 @@ function showCloudRow(name) {
 async function changeFolder() {
     choosingFolder = true;
     showCloudRow('choosing');
-    const error = await window.api.invoke('cloud-choose-folder');
+    const { error, switched } = await window.api.invoke('cloud-choose-folder');
     choosingFolder = false;
     showCloudRow('actions');
 
-    const plain = { interpolation: { escapeValue: false } };
+    // Alerts are inserted as HTML, so folder names and errors keep i18next's escaping
     if (error) {
-        showAlert('warning', await window.i18n.translate('cloud.change_folder_failed', { error, ...plain }));
+        showAlert('warning', await window.i18n.translate('cloud.change_folder_failed', { error }));
     } else {
+        // Another backups folder is synced with rather than moved into
         const { location } = await window.api.invoke('cloud-state');
-        showAlert('success', await window.i18n.translate('cloud.folder_changed', { folder: locationText(location), ...plain }));
+        showAlert('success', await window.i18n.translate(switched ? 'cloud.folder_switched' : 'cloud.folder_changed', { folder: locationText(location) }));
     }
 }
 
 // Sign-ins saved before full paths have none until the next sync
 const locationText = (location) => [...(location.parents || []), location.name].join(' / ');
 
-function setWaitingForSignIn(waiting) {
+// The setup while busy: 'signIn' in the browser, 'connecting' or 'browsing' from the WebDAV form; null when idle
+const WAITING_TEXT = { signIn: 'cloud.sign_in_waiting', connecting: 'cloud.connecting', browsing: 'cloud.choose_folder_waiting' };
+
+async function setWaiting(mode) {
+    const waiting = Boolean(mode);
     selectStorage(chosenStorage(), waiting);
+    element('webdav-fields').disabled = waiting;
     element('cloud-waiting').classList.toggle('hidden', !waiting);
     element('cloud-waiting').classList.toggle('flex', waiting);
+    element('cloud-sign-in-cancel').classList.toggle('hidden', mode === 'connecting');
     storageChoices().forEach((choice) => { choice.disabled = waiting; });
+    if (mode) {
+        const text = element('cloud-waiting-text');
+        text.dataset.i18n = WAITING_TEXT[mode];
+        text.querySelector('.text-content').innerText = await window.i18n.translate(WAITING_TEXT[mode]);
+    }
 }
 
 async function renderCloud() {
@@ -185,13 +235,27 @@ async function renderCloud() {
         element('cloud-status').textContent = await cloudStatusText(cloudState);
         element('cloud-status').classList.toggle('text-red-500', Boolean(cloudState.error) && cloudState.phase !== 'syncing');
 
-        const { location } = cloudState;
+        const { location, notice } = cloudState;
         element('cloud-open-folder').classList.toggle('hidden', !location);
         element('cloud-change-folder').classList.toggle('hidden', !cloudState.canChooseFolder);
         if (location) {
+            // WebDAV folders have no page to open
             element('cloud-location').textContent = locationText(location);
-            element('cloud-open-folder').title = await window.i18n.translate('cloud.open_in_storage', { storage, ...plain });
+            element('cloud-open-folder').disabled = !location.url;
+            element('cloud-open-folder').title = location.url ? await window.i18n.translate('cloud.open_in_storage', { storage, ...plain }) : '';
         }
+        // Chosen in the browser: the folder is moving
+        const { folderMove } = cloudState;
+        const choosingText = element('cloud-choosing-text');
+        choosingText.dataset.i18n = folderMove ? 'cloud.moving_folder' : 'cloud.choose_folder_waiting';
+        choosingText.querySelector('.text-content').innerText = folderMove && folderMove.total
+            ? await window.i18n.translate('cloud.moving_folder_progress', { done: folderMove.done, total: folderMove.total })
+            : await window.i18n.translate(choosingText.dataset.i18n);
+        element('cloud-choose-cancel').classList.toggle('hidden', Boolean(folderMove));
+
+        element('cloud-notice').classList.toggle('hidden', !notice);
+        element('cloud-notice').classList.toggle('flex', Boolean(notice));
+        if (notice) element('cloud-notice-text').textContent = await window.i18n.translate(notice.key, { folder: notice.folder, ...plain });
     }
 }
 
@@ -260,7 +324,8 @@ async function showSettingsModal(section = 'general') {
     showCloudRow(choosingFolder ? 'choosing' : 'actions');
     const offered = storageChoices().map(choice => choice.dataset.storage);
     selectStorage(offered.includes(settings.cloudConnector) ? settings.cloudConnector : offered[0]);
-    setWaitingForSignIn(false);
+    setWaiting(null);
+    revealPassword(false);
     await renderCloud();
     selectSection(section);
     modal.classList.add('flex');

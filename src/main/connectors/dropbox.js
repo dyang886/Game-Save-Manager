@@ -267,20 +267,24 @@ module.exports = function dropboxConnector() {
             return { name, parents, url: `https://www.dropbox.com/home${path.split('/').map(encodeURIComponent).join('/')}` };
         },
 
-        // Moves the app's folder to one chosen in the browser, the root included
-        async chooseFolder() {
+        // Moves the app's folder to one chosen in the browser, the root included; a marked folder is switched to instead
+        async chooseFolder({ moving = () => { } } = {}) {
             const folder = await appFolder();
             const target = await chooseFolderInBrowser({
                 top: i18next.t('cloud.storage_dropbox'),
+                note: i18next.t('cloud.folder_moves_into', { name: folder.name }),
                 list: async (path) => {
-                    const found = [];
+                    const folders = [];
+                    let backups = false;
                     for (let batch = await rpc('files/list_folder', { path, limit: 2000 }); ;) {
-                        found.push(...(batch.entries || []).filter(entry => entry['.tag'] === 'folder')
-                            .map(entry => ({ id: entry.path_lower, name: entry.name, ...(entry.id === tokens.folderId && { app: true }) })));
+                        for (const entry of batch.entries || []) {
+                            if (entry['.tag'] === 'folder') folders.push({ id: entry.path_lower, name: entry.name, ...(entry.id === tokens.folderId && { app: true }) });
+                            else if (entry.name === MARKER) backups = true;
+                        }
                         if (!batch.has_more) break;
                         batch = await rpc('files/list_folder/continue', { cursor: batch.cursor });
                     }
-                    return found;
+                    return { folders, backups };
                 },
                 make: async (path, name) => {
                     try {
@@ -297,7 +301,13 @@ module.exports = function dropboxConnector() {
             const destination = target === 'root' ? '' : target.toLowerCase();
             // The page refuses these too
             if (destination === folder.lower || destination.startsWith(folder.lower + '/')) throw new Error(i18next.t('cloud.folder_inside_itself'));
+            const marker = destination && await metadata(`${destination}/${MARKER}`);
+            if (marker && marker['.tag'] === 'file') {
+                remember(await metadata(destination));
+                return 'switched';
+            }
             if (parentOf(folder.lower) === destination) return;
+            moving();
             try {
                 remember((await rpc('files/move_v2', { from_path: folder.lower, to_path: `${destination}/${folder.name}`, autorename: false })).metadata);
             } catch (error) {

@@ -69,7 +69,7 @@ function browserTrip(answer, open, port = 0) {
         };
         const server = http.createServer((req, res) => answer(new URL(req.url, 'http://localhost'), res, ending(resolve), ending(reject), req));
         const timer = setTimeout(() => ending(reject)(new Error(i18next.t('cloud.sign_in_timeout'))), SIGN_IN_TIMEOUT);
-        pendingSignIn = () => ending(reject)(new Error(i18next.t('cloud.sign_in_cancelled')));
+        pendingSignIn = () => ending(reject)(Object.assign(new Error(i18next.t('cloud.sign_in_cancelled')), { cancelled: true }));
 
         server.on('error', (error) => ending(reject)(error.code === 'EADDRINUSE' ? new Error(i18next.t('cloud.port_in_use', { port })) : error));
         server.listen(port, '127.0.0.1', () => open(server.address().port));
@@ -130,16 +130,19 @@ ${script}
 }
 
 // Folder browser page; listings come from this machine, so the token never reaches the browser
-function folderPage(secret, top) {
+function folderPage(secret, top, note) {
     const settings = {
         secret,
         top,
+        note,
         title: i18next.t('cloud.picker_title'),
         choose: i18next.t('cloud.folder_choose_this'),
         cancel: i18next.t('cloud.cancel'),
         empty: i18next.t('cloud.no_folders_here'),
         failed: i18next.t('cloud.folders_failed'),
         inside: i18next.t('cloud.folder_inside_itself'),
+        backups: i18next.t('cloud.folder_is_backups'),
+        within: i18next.t('cloud.folder_inside_backups'),
         picked: i18next.t('cloud.folder_picked'),
         none: i18next.t('cloud.no_folder_chosen'),
         close: i18next.t('cloud.close_tab'),
@@ -154,7 +157,7 @@ function folderPage(secret, top) {
         title: settings.title,
         body: `<style>
     main:not([data-state="choosing"]) .choosing { display: none; }
-    .choosing { margin-top: 1rem; text-align: left; }
+    .choosing { margin-top: 1.5rem; text-align: left; }
     .choosing button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
     #trail { display: flex; flex-wrap: wrap; gap: .15rem .35rem; margin-bottom: .6rem; font-size: .95rem; }
     #trail button { padding: 0; color: var(--working); }
@@ -195,19 +198,24 @@ const finish = (answer, state, title) => { fetch(address('done', answer)); show(
 let trail = [], folders = null, naming = null;
 
 function render(detail) {
-    // Not into itself or anything inside it
+    // Not into the current folder or another backups folder; another backups folder itself can be chosen
+    const here = trail[trail.length - 1];
     const inside = trail.some(folder => folder.app);
+    const within = trail.slice(0, -1).some(folder => folder.backups);
     crumbs.replaceChildren(...trail.map((folder, depth) => button(folder.name, () => depth < trail.length - 1 && open(trail.slice(0, depth + 1)))));
     const rows = folders ? folders.map(folder => button(folder.name, () => open([...trail, folder]))) : [note(settings.failed)];
     list.replaceChildren(...(naming ? [naming] : []), ...(rows.length || naming ? rows : [note(settings.empty)]));
-    choose.disabled = add.disabled = !folders || inside;
-    show('choosing', settings.title, detail || (inside ? settings.inside : ''));
+    choose.disabled = !folders || inside || within;
+    add.disabled = choose.disabled || Boolean(here.backups);
+    show('choosing', settings.title, detail || (inside ? settings.inside : within ? settings.within : here.backups ? settings.backups : settings.note));
 }
 
 async function open(path) {
     list.classList.add('loading');
     const response = await fetch(address('folders', { id: path[path.length - 1].id })).catch(() => null);
-    folders = response && response.ok ? await response.json() : null;
+    const answer = response && response.ok ? await response.json() : null;
+    folders = answer && answer.folders;
+    if (answer && answer.backups) path[path.length - 1].backups = true;
     trail = path;
     naming = null;
     render();
@@ -249,19 +257,20 @@ open([{ id: '', name: settings.top }]);`,
 }
 
 // Lets the user choose a folder in the browser: resolves its id, or 'root' for the top.
-// list(id) gives [{ id, name, app? }] inside id ('' for the top), app marking the backups folder;
-// make(id, name) gives { id, name }, or { error } for a refused name.
-function chooseFolderInBrowser({ top, list, make }) {
+// list(id) gives { folders: [{ id, name, app? }], backups? } for id ('' for the top): app marks the current
+// backups folder, backups says id is itself a backups folder. make(id, name) gives { id, name }, or { error }
+// for a refused name. note says what choosing a folder does.
+function chooseFolderInBrowser({ top, note, list, make }) {
     const sendJson = (res, status, body) => res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body));
     // A secret path, so only the opened tab finds the page
     const secret = pkce().state;
     return browserTrip(async (url, res, resolve, reject, req) => {
         if (url.pathname === `/${secret}`) {
-            res.writeHead(200, HTML).end(folderPage(secret, top));
+            res.writeHead(200, HTML).end(folderPage(secret, top, note));
         } else if (url.pathname === `/${secret}/folders`) {
             try {
                 const found = await list(url.searchParams.get('id') || '');
-                found.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+                found.folders.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
                 sendJson(res, 200, found);
             } catch {
                 res.writeHead(502).end();
@@ -278,7 +287,7 @@ function chooseFolderInBrowser({ top, list, make }) {
         } else if (url.pathname === `/${secret}/done`) {
             res.writeHead(204, { Connection: 'close' }).end();
             const id = url.searchParams.get('id');
-            id ? resolve(id) : reject(new Error(i18next.t('cloud.no_folder_chosen')));
+            id ? resolve(id) : reject(Object.assign(new Error(i18next.t('cloud.no_folder_chosen')), { cancelled: true }));
         } else {
             res.writeHead(404).end();
         }

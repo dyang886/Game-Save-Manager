@@ -341,22 +341,24 @@ module.exports = function oneDriveConnector() {
         },
 
         // Moves the app's folder to one chosen in the browser, the root included
-        async chooseFolder() {
+        async chooseFolder({ moving = () => { } } = {}) {
             const folder = await appFolder();
             const drive = `${endpoints.api}/me/drive`;
             const item = (id) => `${drive}/${id === 'root' ? 'root' : `items/${encodeURIComponent(id)}`}`;
 
             const target = await chooseFolderInBrowser({
                 top: i18next.t('cloud.storage_oneDrive'),
+                note: i18next.t('cloud.folder_moves_into', { name: folder.name }),
+                // Microsoft keeps one app folder per account, so there is no other backups folder to switch to
                 list: async (id) => {
-                    const found = [];
+                    const folders = [];
                     for (let next = `${item(id || 'root')}/children?$select=id,name,folder&$top=200`; next;) {
                         const batch = await json(next);
-                        found.push(...(batch.value || []).filter(entry => entry.folder)
+                        folders.push(...(batch.value || []).filter(entry => entry.folder)
                             .map(({ id: folderId, name }) => ({ id: folderId, name, ...(folderId === folder.id && { app: true }) })));
                         next = batch['@odata.nextLink'];
                     }
-                    return found;
+                    return { folders };
                 },
                 make: async (id, name) => {
                     const made = await json(`${item(id || 'root')}/children`, {
@@ -381,6 +383,7 @@ module.exports = function oneDriveConnector() {
                 current = parentReference.id;
             }
             if ((folder.parentReference || {}).id !== destination) {
+                moving();
                 await call(item(folder.id), {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },

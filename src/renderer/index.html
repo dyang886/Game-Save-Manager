@@ -481,7 +481,7 @@
                                 <p data-i18n="cloud.storage" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
                                     <span class="text-content select-none">Storage</span>
                                 </p>
-                                <div id="settings-cloud-storage" role="radiogroup" class="grid grid-cols-3 gap-3 mb-4">
+                                <div id="settings-cloud-storage" role="radiogroup" class="grid grid-cols-2 gap-3 mb-4">
                                     <button type="button" role="radio" aria-checked="false" data-storage="googleDrive"
                                         class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
                                         <img data-svg="google-drive" alt="" class="size-7 shrink-0">
@@ -496,6 +496,11 @@
                                         class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
                                         <img data-svg="dropbox" alt="" class="size-7 shrink-0">
                                         <span data-i18n="cloud.storage_dropbox"><span class="text-content">Dropbox</span></span>
+                                    </button>
+                                    <button type="button" role="radio" aria-checked="false" data-storage="webdav"
+                                        class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
+                                        <img data-svg="webdav" alt="" class="size-7 shrink-0">
+                                        <span data-i18n="cloud.storage_webdav"><span class="text-content">WebDAV</span></span>
                                     </button>
                                 </div>
 
@@ -514,9 +519,58 @@
                                     <img data-svg="dropbox" alt="" class="inline-block size-4.5 mr-2 -mt-0.5">
                                     <span class="text-content">Sign in with Dropbox</span>
                                 </button>
+                                <!-- Signed in with a form rather than in the browser -->
+                                <form id="settings-cloud-webdav" class="hidden mb-5" autocomplete="off" novalidate>
+                                    <fieldset id="settings-webdav-fields" class="grid grid-cols-2 gap-3">
+                                        <div class="col-span-2">
+                                            <label for="settings-webdav-url" data-i18n="cloud.webdav_address" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Server Address</span>
+                                            </label>
+                                            <input type="text" id="settings-webdav-url" placeholder="https://example.com/dav" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                        </div>
+                                        <div>
+                                            <label for="settings-webdav-username" data-i18n="cloud.webdav_username" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Username</span>
+                                            </label>
+                                            <input type="text" id="settings-webdav-username" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                        </div>
+                                        <div>
+                                            <label for="settings-webdav-password" data-i18n="cloud.webdav_password" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Password</span>
+                                            </label>
+                                            <div class="relative">
+                                                <input type="password" id="settings-webdav-password" autocomplete="new-password" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 pe-10 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                                <button type="button" id="settings-webdav-reveal" aria-pressed="false"
+                                                    class="absolute inset-y-0 end-0 flex items-center px-3 text-gray-500 hover:text-gray-900 disabled:pointer-events-none dark:text-gray-400 dark:hover:text-white">
+                                                    <i class="fa-solid fa-eye"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="col-span-2">
+                                            <label for="settings-webdav-folder" data-i18n="cloud.webdav_folder" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Folder</span>
+                                            </label>
+                                            <div class="flex gap-2">
+                                                <input type="text" id="settings-webdav-folder" value="/Game Save Manager" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white min-w-0" />
+                                                <button type="button" id="settings-webdav-browse" data-i18n="cloud.browse"
+                                                    class="shrink-0 select-none font-medium rounded-lg text-sm px-4 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 disabled:opacity-60 disabled:pointer-events-none dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
+                                                    <i class="fa-solid fa-folder-open mr-1"></i>
+                                                    <span class="text-content">Browse</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="col-span-2">
+                                            <button type="submit" id="settings-webdav-connect" data-i18n="cloud.connect"
+                                                class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 disabled:opacity-60 disabled:pointer-events-none dark:bg-blue-600 dark:hover:bg-blue-700">
+                                                <i class="fa-solid fa-plug mr-1"></i>
+                                                <span class="text-content">Connect</span>
+                                            </button>
+                                        </div>
+                                    </fieldset>
+                                </form>
                                 <div id="settings-cloud-waiting" class="hidden items-center gap-3 mb-5 text-sm text-gray-600 dark:text-gray-300">
                                     <i class="fa-solid fa-circle-notch fa-spin"></i>
-                                    <span data-i18n="cloud.sign_in_waiting"><span class="text-content select-none">Finish signing in in your browser...</span></span>
+                                    <span id="settings-cloud-waiting-text" data-i18n="cloud.sign_in_waiting"><span class="text-content select-none">Finish signing in in your browser...</span></span>
                                     <button type="button" id="settings-cloud-sign-in-cancel" data-i18n="cloud.cancel"
                                         class="select-none font-medium rounded-lg text-sm px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600">
                                         <span class="text-content">Cancel</span>
@@ -530,15 +584,22 @@
                                     <div class="grow min-w-0">
                                         <div id="settings-cloud-target" class="text-sm font-medium text-gray-900 dark:text-white break-all"></div>
                                         <button type="button" id="settings-cloud-open-folder"
-                                            class="hidden mt-1 text-sm text-start text-blue-600 hover:underline dark:text-blue-400 break-all">
+                                            class="hidden mt-1 text-sm text-start text-blue-600 enabled:hover:underline disabled:text-gray-700 disabled:cursor-default dark:text-blue-400 dark:disabled:text-gray-300 break-all">
                                             <i class="fa-solid fa-folder-open mr-1"></i><span id="settings-cloud-location"></span>
                                         </button>
                                         <div id="settings-cloud-status" class="mt-1 text-sm text-gray-500 dark:text-gray-400 break-all"></div>
                                     </div>
                                 </div>
+                                <div id="settings-cloud-notice" class="hidden items-start gap-2 mt-3 p-3 rounded-lg border text-sm bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/40 dark:border-amber-800 dark:text-amber-200">
+                                    <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
+                                    <span id="settings-cloud-notice-text" class="grow break-words"></span>
+                                    <button type="button" id="settings-cloud-notice-dismiss" data-i18n="cloud.dismiss" class="shrink-0 select-none font-medium hover:underline">
+                                        <span class="text-content">Dismiss</span>
+                                    </button>
+                                </div>
                                 <div id="settings-cloud-choosing" class="hidden items-center gap-3 mt-4 text-sm text-gray-600 dark:text-gray-300">
                                     <i class="fa-solid fa-circle-notch fa-spin"></i>
-                                    <span data-i18n="cloud.choose_folder_waiting"><span class="text-content select-none">Choose a folder in your browser...</span></span>
+                                    <span id="settings-cloud-choosing-text" data-i18n="cloud.choose_folder_waiting"><span class="text-content select-none">Choose a folder in your browser...</span></span>
                                     <button type="button" id="settings-cloud-choose-cancel" data-i18n="cloud.cancel"
                                         class="select-none font-medium rounded-lg text-sm px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600">
                                         <span class="text-content">Cancel</span>
