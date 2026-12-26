@@ -1,16 +1,20 @@
-const { app, net, safeStorage, shell } = require('electron');
+const { app, dialog, net, safeStorage, shell } = require('electron');
 
 const crypto = require('crypto');
+const dns = require('dns');
 const fs = require('fs');
 const fsOriginal = require('original-fs');
 const http = require('http');
+const https = require('https');
+const { isIPv4 } = require('net');
 const path = require('path');
+const tls = require('tls');
 
 const i18next = require('i18next');
 
-const { readSvg } = require('../global');
+const { getMainWin, readSvg } = require('../global');
 
-// Shared by the cloud connectors: browser sign-in and token storage
+// Shared by the cloud connectors: browser sign-in, token storage, and the servers users give the address of
 const APP_NAME = 'Game Save Manager';
 const SIGN_IN_TIMEOUT = 5 * 60 * 1000;
 
@@ -88,6 +92,83 @@ function signInWait(wait) {
     }).finally(() => {
         if (pendingSignIn === cancel) pendingSignIn = null;
     });
+}
+
+// ======================================================================
+// Servers users give the address of (WebDAV, S3), reached with Node's http
+// ======================================================================
+const NETWORK_ERRORS = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN', 'ENOTFOUND']);
+
+// Plain http only on the local network, or a private one such as Tailscale's 100.64.0.0/10 (which encrypts itself),
+// so the sign-in never crosses the internet unencrypted
+function isLocal(address) {
+    if (isIPv4(address)) {
+        const [a, b] = address.split('.').map(Number);
+        return a === 10 || a === 127 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 169 && b === 254)
+            || (a === 100 && b >= 64 && b < 128);
+    }
+    const lower = address.toLowerCase();
+    if (lower.startsWith('::ffff:') && isIPv4(lower.slice(7))) return isLocal(lower.slice(7));
+    return lower === '::1' || /^f[cd]/.test(lower) || /^fe[89ab]/.test(lower);
+}
+
+// Checked on every connection, so a name later pointed elsewhere is refused too
+function localLookup(hostname, options, callback) {
+    dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
+        if (!error && !addresses.every(({ address }) => isLocal(address))) error = new Error(i18next.t('cloud.http_local_only'));
+        if (error) return callback(error);
+        options.all ? callback(null, addresses) : callback(null, addresses[0].address, addresses[0].family);
+    });
+}
+
+// Windows' certificates and Node's own
+let authorities = null;
+const trustedAuthorities = () => (authorities = authorities || [...new Set([...tls.getCACertificates('bundled'), ...tls.getCACertificates('system')])]);
+
+async function askTrust(host, fingerprint, changed) {
+    const { response } = await dialog.showMessageBox(getMainWin(), {
+        type: 'warning',
+        title: i18next.t('cloud.certificate_title'),
+        message: i18next.t(changed ? 'cloud.certificate_changed_ask' : 'cloud.certificate_ask', { host, interpolation: { escapeValue: false } }),
+        // Two lines of 16 bytes
+        detail: `${i18next.t('cloud.certificate_detail')}\n\nSHA-256:\n${fingerprint.slice(0, 47)}\n${fingerprint.slice(48)}`,
+        buttons: [i18next.t('cloud.trust'), i18next.t('cloud.cancel')],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+    });
+    return response === 0;
+}
+
+// Over https nothing is sent before the certificate is trusted, by Windows or by the pin the user accepted (pinned())
+function serverAgent(secure, host, pinned) {
+    const agent = new (secure ? https : http).Agent({ keepAlive: true, maxSockets: 6 });
+    if (secure) agent.createConnection = (options, done) => {
+        const socket = tls.connect({ ...options, ca: trustedAuthorities(), rejectUnauthorized: false });
+        socket.once('error', done);
+        socket.once('secureConnect', () => {
+            socket.removeListener('error', done);
+            const { fingerprint256 } = socket.getPeerCertificate();
+            const pin = pinned();
+            if (socket.authorized || (pin && fingerprint256 === pin)) return done(null, socket);
+            socket.destroy();
+            done(Object.assign(new Error(i18next.t(pin ? 'cloud.certificate_changed' : 'cloud.certificate_untrusted', { host })), { certificate: fingerprint256 }));
+        });
+    };
+    return agent;
+}
+
+// Folder paths as their parts; page ids are paths with a leading slash, as 'root' means the top
+const segments = (path) => String(path || '').split(/[\\/]/).map(part => part.trim()).filter(Boolean);
+const pathText = (parts) => `/${parts.join('/')}`;
+const samePath = (a, b) => a.length === b.length && a.every((part, i) => part === b[i]);
+const within = (parts, folder) => parts.length >= folder.length && folder.every((part, i) => part === parts[i]);
+
+async function textOf(res) {
+    let text = '';
+    res.setEncoding('utf8');
+    for await (const chunk of res) text += chunk;
+    return text;
 }
 
 const HTML = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'close' };
@@ -323,4 +404,14 @@ module.exports = {
     },
     HTML,
     page,
+    NETWORK_ERRORS,
+    isLocal,
+    localLookup,
+    askTrust,
+    serverAgent,
+    textOf,
+    segments,
+    pathText,
+    samePath,
+    within,
 };

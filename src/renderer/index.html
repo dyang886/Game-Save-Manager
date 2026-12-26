@@ -484,49 +484,54 @@
                                 <div id="settings-cloud-storage" role="radiogroup" class="grid grid-cols-2 gap-3 mb-4">
                                     <button type="button" role="radio" aria-checked="false" data-storage="googleDrive"
                                         class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
-                                        <img data-svg="google-drive" alt="" class="size-7 shrink-0">
+                                        <img data-svg="google-drive" alt="" class="size-9 -my-1 -mx-0.5 shrink-0">
                                         <span data-i18n="cloud.storage_googleDrive"><span class="text-content">Google Drive</span></span>
                                     </button>
                                     <button type="button" role="radio" aria-checked="false" data-storage="oneDrive"
                                         class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
-                                        <img data-svg="onedrive" alt="" class="size-7 shrink-0">
+                                        <img data-svg="onedrive" alt="" class="size-9 -my-1 -mx-0.5 shrink-0">
                                         <span data-i18n="cloud.storage_oneDrive"><span class="text-content">OneDrive</span></span>
                                     </button>
                                     <button type="button" role="radio" aria-checked="false" data-storage="dropbox"
                                         class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
-                                        <img data-svg="dropbox" alt="" class="size-7 shrink-0">
+                                        <img data-svg="dropbox" alt="" class="size-9 -my-1 -mx-0.5 shrink-0">
                                         <span data-i18n="cloud.storage_dropbox"><span class="text-content">Dropbox</span></span>
                                     </button>
                                     <button type="button" role="radio" aria-checked="false" data-storage="baidu"
                                         class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
-                                        <img data-svg="baidu-netdisk" alt="" class="size-7 shrink-0">
+                                        <img data-svg="baidu-netdisk" alt="" class="size-9 -my-1 -mx-0.5 shrink-0">
                                         <span data-i18n="cloud.storage_baidu"><span class="text-content">Baidu Netdisk</span></span>
                                     </button>
                                     <button type="button" role="radio" aria-checked="false" data-storage="webdav"
                                         class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
-                                        <img data-svg="webdav" alt="" class="size-7 shrink-0">
+                                        <img data-svg="webdav" alt="" class="size-9 -my-1 -mx-0.5 shrink-0">
                                         <span data-i18n="cloud.storage_webdav"><span class="text-content">WebDAV</span></span>
+                                    </button>
+                                    <button type="button" role="radio" aria-checked="false" data-storage="s3"
+                                        class="select-none flex items-center gap-3 p-3 rounded-lg border-2 border-gray-200 bg-gray-50 text-sm font-medium text-gray-900 hover:border-gray-300 aria-checked:border-blue-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:hover:border-gray-500 dark:aria-checked:border-blue-500">
+                                        <img data-svg="s3" alt="" class="size-9 -my-1 -mx-0.5 shrink-0">
+                                        <span data-i18n="cloud.storage_s3"><span class="text-content">S3-Compatible</span></span>
                                     </button>
                                 </div>
 
                                 <button type="button" data-cloud-sign-in="googleDrive" data-i18n="cloud.google_sign_in"
                                     class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                    <img data-svg="google" alt="" class="inline-block size-4.5 mr-2 -mt-0.5">
+                                    <img data-svg="google" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
                                     <span class="text-content">Sign in with Google</span>
                                 </button>
                                 <button type="button" data-cloud-sign-in="oneDrive" data-i18n="cloud.microsoft_sign_in"
                                     class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                    <img data-svg="microsoft" alt="" class="inline-block size-4.5 mr-2 -mt-0.5">
+                                    <img data-svg="microsoft" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
                                     <span class="text-content">Sign in with Microsoft</span>
                                 </button>
                                 <button type="button" data-cloud-sign-in="dropbox" data-i18n="cloud.dropbox_sign_in"
                                     class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                    <img data-svg="dropbox" alt="" class="inline-block size-4.5 mr-2 -mt-0.5">
+                                    <img data-svg="dropbox" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
                                     <span class="text-content">Sign in with Dropbox</span>
                                 </button>
                                 <button type="button" data-cloud-sign-in="baidu" data-i18n="cloud.baidu_sign_in"
                                     class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                    <img data-svg="baidu" alt="" class="inline-block size-4.5 mr-2 -mt-0.5">
+                                    <img data-svg="baidu" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
                                     <span class="text-content">Sign in with Baidu</span>
                                 </button>
                                 <!-- Signed in with a form rather than in the browser -->
@@ -571,8 +576,68 @@
                                         </div>
                                         <div class="col-span-2">
                                             <button type="submit" id="settings-webdav-connect" data-i18n="cloud.connect"
-                                                class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 disabled:opacity-60 disabled:pointer-events-none dark:bg-blue-600 dark:hover:bg-blue-700">
-                                                <i class="fa-solid fa-plug mr-1"></i>
+                                                class="select-none font-medium rounded-lg text-sm px-5 py-2.5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 disabled:opacity-60 disabled:pointer-events-none dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
+                                                <img data-svg="webdav" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
+                                                <span class="text-content">Connect</span>
+                                            </button>
+                                        </div>
+                                    </fieldset>
+                                </form>
+                                <form id="settings-cloud-s3" class="hidden mb-5" autocomplete="off" novalidate>
+                                    <fieldset id="settings-s3-fields" class="grid grid-cols-2 gap-3">
+                                        <div class="col-span-2">
+                                            <label for="settings-s3-endpoint" data-i18n="cloud.s3_endpoint" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Endpoint</span>
+                                            </label>
+                                            <input type="text" id="settings-s3-endpoint" spellcheck="false" placeholder="https://s3.example.com" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                        </div>
+                                        <div>
+                                            <label for="settings-s3-region" data-i18n="cloud.s3_region" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Region</span>
+                                            </label>
+                                            <input type="text" id="settings-s3-region" spellcheck="false" data-i18n-placeholder="cloud.s3_region_auto" placeholder="Automatic" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                        </div>
+                                        <div>
+                                            <label for="settings-s3-bucket" data-i18n="cloud.s3_bucket" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Bucket</span>
+                                            </label>
+                                            <input type="text" id="settings-s3-bucket" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                        </div>
+                                        <div>
+                                            <label for="settings-s3-access-key" data-i18n="cloud.s3_access_key" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Access Key ID</span>
+                                            </label>
+                                            <input type="text" id="settings-s3-access-key" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                        </div>
+                                        <div>
+                                            <label for="settings-s3-secret-key" data-i18n="cloud.s3_secret_key" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Secret Access Key</span>
+                                            </label>
+                                            <div class="relative">
+                                                <input type="password" id="settings-s3-secret-key" autocomplete="new-password" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 pe-10 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                                <button type="button" id="settings-s3-reveal" aria-pressed="false"
+                                                    class="absolute inset-y-0 end-0 flex items-center px-3 text-gray-500 hover:text-gray-900 disabled:pointer-events-none dark:text-gray-400 dark:hover:text-white">
+                                                    <i class="fa-solid fa-eye"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="col-span-2">
+                                            <label for="settings-s3-folder" data-i18n="cloud.s3_folder" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                                <span class="text-content select-none">Folder</span>
+                                            </label>
+                                            <div class="flex gap-2">
+                                                <input type="text" id="settings-s3-folder" value="/Game Save Manager" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white min-w-0" />
+                                                <button type="button" id="settings-s3-browse" data-i18n="cloud.browse"
+                                                    class="shrink-0 select-none font-medium rounded-lg text-sm px-4 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 disabled:opacity-60 disabled:pointer-events-none dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
+                                                    <i class="fa-solid fa-folder-open mr-1"></i>
+                                                    <span class="text-content">Browse</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="col-span-2">
+                                            <button type="submit" id="settings-s3-connect" data-i18n="cloud.connect"
+                                                class="select-none font-medium rounded-lg text-sm px-5 py-2.5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 disabled:opacity-60 disabled:pointer-events-none dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
+                                                <img data-svg="s3" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
                                                 <span class="text-content">Connect</span>
                                             </button>
                                         </div>
@@ -590,7 +655,7 @@
 
                             <div id="settings-cloud-connected" class="hidden mb-5 p-4 rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-600 dark:bg-gray-800">
                                 <div class="flex items-start gap-3">
-                                    <img id="settings-cloud-logo" alt="" class="size-6 shrink-0">
+                                    <img id="settings-cloud-logo" alt="" class="size-8 -my-1 -mx-0.5 shrink-0">
                                     <div class="grow min-w-0">
                                         <div id="settings-cloud-target" class="text-sm font-medium text-gray-900 dark:text-white break-all"></div>
                                         <button type="button" id="settings-cloud-open-folder"
@@ -705,7 +770,7 @@
             <button type="button" id="cloud-status-button"
                 class="hidden select-none items-center justify-center w-9 h-9 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800">
                 <span class="relative inline-flex">
-                    <img id="cloud-status-logo" alt="" class="size-5">
+                    <img id="cloud-status-logo" alt="" class="size-6.5 max-w-none -m-0.75">
                     <i id="cloud-status-icon" class="hidden"></i>
                 </span>
             </button>

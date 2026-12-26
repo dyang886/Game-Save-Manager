@@ -1,17 +1,16 @@
-const { dialog } = require('electron');
-
-const dns = require('dns');
 const fsOriginal = require('original-fs');
 const http = require('http');
 const https = require('https');
 const net = require('net');
-const tls = require('tls');
 const { pipeline } = require('stream/promises');
 
 const i18next = require('i18next');
 
-const { getMainWin, mapConcurrent } = require('../global');
-const { APP_NAME, sleep, signInRequired, tokenStore, chooseFolderInBrowser } = require('./shared');
+const { mapConcurrent } = require('../global');
+const {
+    APP_NAME, sleep, signInRequired, tokenStore, chooseFolderInBrowser, isLocal, localLookup, askTrust, serverAgent, NETWORK_ERRORS, textOf,
+    segments, pathText, samePath, within,
+} = require('./shared');
 
 // Any server that speaks WebDAV (RFC 4918), signed in with a username and password.
 // Node's http rather than Electron's fetch, which holds a whole upload in memory.
@@ -22,7 +21,6 @@ const PROPFIND = Buffer.from('<?xml version="1.0" encoding="utf-8"?><d:propfind 
     + '<d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/></d:prop></d:propfind>');
 // What a server answers to a move it will not make
 const REFUSED = [400, 403, 404, 405, 409];
-const NETWORK_ERRORS = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN', 'ENOTFOUND']);
 
 const store = tokenStore('cloud_webdav.dat');
 
@@ -42,53 +40,6 @@ function serverAddress(text) {
     url.username = url.password = url.search = url.hash = '';
     if (!url.pathname.endsWith('/')) url.pathname += '/';
     return url;
-}
-
-// Plain http only on the local network, or a private one such as Tailscale's 100.64.0.0/10 (which encrypts itself),
-// so the password never crosses the internet unencrypted
-function isLocal(address) {
-    if (net.isIPv4(address)) {
-        const [a, b] = address.split('.').map(Number);
-        return a === 10 || a === 127 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 169 && b === 254)
-            || (a === 100 && b >= 64 && b < 128);
-    }
-    const lower = address.toLowerCase();
-    if (lower.startsWith('::ffff:') && net.isIPv4(lower.slice(7))) return isLocal(lower.slice(7));
-    return lower === '::1' || /^f[cd]/.test(lower) || /^fe[89ab]/.test(lower);
-}
-
-// Checked on every connection, so a name later pointed elsewhere is refused too
-function localLookup(hostname, options, callback) {
-    dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
-        if (!error && !addresses.every(({ address }) => isLocal(address))) error = new Error(i18next.t('cloud.webdav_http_local_only'));
-        if (error) return callback(error);
-        options.all ? callback(null, addresses) : callback(null, addresses[0].address, addresses[0].family);
-    });
-}
-
-// Folder paths as their parts; page ids are paths with a leading slash, as 'root' means the top
-const segments = (path) => String(path || '').split(/[\\/]/).map(part => part.trim()).filter(Boolean);
-const pathText = (parts) => `/${parts.join('/')}`;
-const samePath = (a, b) => a.length === b.length && a.every((part, i) => part === b[i]);
-const within = (parts, folder) => parts.length >= folder.length && folder.every((part, i) => part === parts[i]);
-
-// Windows' certificates and Node's own
-let authorities = null;
-const trustedAuthorities = () => (authorities = authorities || [...new Set([...tls.getCACertificates('bundled'), ...tls.getCACertificates('system')])]);
-
-async function askTrust(host, fingerprint, changed) {
-    const { response } = await dialog.showMessageBox(getMainWin(), {
-        type: 'warning',
-        title: i18next.t('cloud.certificate_title'),
-        message: i18next.t(changed ? 'cloud.certificate_changed_ask' : 'cloud.certificate_ask', { host, interpolation: { escapeValue: false } }),
-        // Two lines of 16 bytes
-        detail: `${i18next.t('cloud.certificate_detail')}\n\nSHA-256:\n${fingerprint.slice(0, 47)}\n${fingerprint.slice(48)}`,
-        buttons: [i18next.t('cloud.trust'), i18next.t('cloud.cancel')],
-        defaultId: 1,
-        cancelId: 1,
-        noLink: true,
-    });
-    return response === 0;
 }
 
 // Each entry of a multistatus answer, with the properties the server found
@@ -148,23 +99,9 @@ function webdavConnector() {
         const base = serverAddress(account.url);
         const secure = base.protocol === 'https:';
         const host = base.hostname.replace(/^\[|\]$/g, '');
-        if (!secure && net.isIP(host) && !isLocal(host)) throw new Error(i18next.t('cloud.webdav_http_local_only'));
+        if (!secure && net.isIP(host) && !isLocal(host)) throw new Error(i18next.t('cloud.http_local_only'));
 
-        if (!agent) {
-            agent = new (secure ? https : http).Agent({ keepAlive: true, maxSockets: 6 });
-            // Nothing is sent before the certificate is accepted
-            if (secure) agent.createConnection = (options, done) => {
-                const socket = tls.connect({ ...options, ca: trustedAuthorities(), rejectUnauthorized: false });
-                socket.once('error', done);
-                socket.once('secureConnect', () => {
-                    socket.removeListener('error', done);
-                    const { fingerprint256 } = socket.getPeerCertificate();
-                    if (socket.authorized || (account && account.pin && fingerprint256 === account.pin)) return done(null, socket);
-                    socket.destroy();
-                    done(Object.assign(new Error(i18next.t(account && account.pin ? 'cloud.certificate_changed' : 'cloud.certificate_untrusted', { host })), { certificate: fingerprint256 }));
-                });
-            };
-        }
+        agent = agent || serverAgent(secure, host, () => account && account.pin);
         return { base, secure, host };
     }
 
@@ -188,12 +125,17 @@ function webdavConnector() {
                 },
                 ...(!secure && { lookup: localLookup }),
             });
-            req.setTimeout(TIMEOUT, () => req.destroy(Object.assign(new Error(i18next.t('cloud.webdav_unreachable', { host })), { code: 'ETIMEDOUT' })));
-            req.on('response', resolve);
+            req.setTimeout(TIMEOUT, () => req.destroy(Object.assign(new Error(i18next.t('cloud.server_unreachable', { host })), { code: 'ETIMEDOUT' })));
+            let source = null;
+            req.on('response', (res) => {
+                // Answered before the whole file went, as when busy: the rest is not sent
+                if (source) source.destroy();
+                resolve(res);
+            });
             req.on('error', reject);
             if (!file) return req.end(body);
 
-            const source = fsOriginal.createReadStream(file.path);
+            source = fsOriginal.createReadStream(file.path);
             source.on('data', (chunk) => {
                 file.sent = (file.sent || 0) + chunk.length;
                 file.onProgress(chunk.length);
@@ -203,13 +145,6 @@ function webdavConnector() {
             source.pipe(req);
         });
     }
-
-    const textOf = async (res) => {
-        let text = '';
-        res.setEncoding('utf8');
-        for await (const chunk of res) text += chunk;
-        return text;
-    };
 
     // Retries dropped connections and busy servers, unless once; accept lists the answers expected
     async function call(method, target, options = {}, accept = [200]) {
@@ -232,13 +167,13 @@ function webdavConnector() {
                 continue;
             }
 
-            if (failure) throw NETWORK_ERRORS.has(failure.code) ? new Error(i18next.t('cloud.webdav_unreachable', { host: server().host })) : failure;
+            if (failure) throw NETWORK_ERRORS.has(failure.code) ? new Error(i18next.t('cloud.server_unreachable', { host: server().host })) : failure;
             if (status === 401) throw new Error(i18next.t('cloud.webdav_refused'));
             if (status === 507) throw Object.assign(new Error(i18next.t('cloud.webdav_full')), { status });
             const said = (/<(?:[\w.-]+:)?message\b[^>]*>([^<]+)</i.exec(text) || [])[1];
             const answer = `WebDAV answered ${status}${said ? `: ${said.trim()}` : ''}`;
             // Still busy after the waits, as when a server limits requests
-            if (status === 429 || status === 503) throw Object.assign(new Error(i18next.t('cloud.webdav_busy', { answer, interpolation: { escapeValue: false } })), { status });
+            if (status === 429 || status === 503) throw Object.assign(new Error(i18next.t('cloud.server_busy', { answer, interpolation: { escapeValue: false } })), { status });
             throw Object.assign(new Error(answer), { status, location: res.headers.location });
         }
     }
@@ -358,7 +293,7 @@ function webdavConnector() {
             } catch (error) {
                 // Sent on elsewhere, as from http to https or to a moved path: say where
                 if (error.location && error.status >= 300 && error.status < 400) {
-                    throw new Error(i18next.t('cloud.webdav_redirected', { address: new URL(error.location, urlOf([], true)).href, interpolation: { escapeValue: false } }));
+                    throw new Error(i18next.t('cloud.server_redirected', { address: new URL(error.location, urlOf([], true)).href, interpolation: { escapeValue: false } }));
                 }
                 if (!error.status || error.status === 507) throw error;
             }
@@ -459,7 +394,7 @@ function webdavConnector() {
         } catch (error) {
             for (const item of moved.reverse()) await move([...to, item.name], [...from, item.name], item.folder).catch(() => { });
             if (!there) await call('DELETE', urlOf(to, true), {}, [200, 204, ...REFUSED]).then(res => res.resume(), () => { });
-            throw new Error(i18next.t('cloud.webdav_move_refused', { error: (refused || error).message }));
+            throw new Error(i18next.t('cloud.move_refused', { error: (refused || error).message }));
         }
         // Only if nothing is left, in case a listing was cut short; a server may also keep it (Nutstore's top level)
         const left = await contents(from);
@@ -495,10 +430,10 @@ function webdavConnector() {
         async check({ details } = {}) {
             if (details) {
                 account = newAccount(details);
-                if (!account.folder.length) throw new Error(i18next.t('cloud.webdav_folder_required'));
+                if (!account.folder.length) throw new Error(i18next.t('cloud.folder_required'));
                 await reach();
                 const found = await contents(account.folder);
-                if (found && found.length && !isMarked(found)) throw new Error(i18next.t('cloud.webdav_folder_in_use'));
+                if (found && found.length && !isMarked(found)) throw new Error(i18next.t('cloud.folder_in_use'));
                 saved = true;
                 store.save(account);
             }

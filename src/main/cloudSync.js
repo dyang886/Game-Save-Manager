@@ -16,6 +16,7 @@ const CONNECTORS = {
     dropbox: require('./connectors/dropbox'),
     baidu: require('./connectors/baidu'),
     webdav: require('./connectors/webdav'),
+    s3: require('./connectors/s3'),
 };
 
 const INFO_NAME = 'backup_info.json';
@@ -565,9 +566,11 @@ async function carryOut(cloud, actions, local, remote, signal) {
     const changedGames = new Set();
     const transfers = actions.filter(action => action.type === 'upload' || action.type === 'download');
 
-    progress = { done: 0, total: transfers.length, bytes: 0, totalBytes: transfers.reduce((sum, action) => sum + action.size, 0) };
+    const current = progress = { done: 0, total: transfers.length, bytes: 0, totalBytes: transfers.reduce((sum, action) => sum + action.size, 0) };
     const onProgress = (bytes) => {
-        progress.bytes += bytes;
+        // A transfer may still report after its pass has ended
+        if (progress !== current) return;
+        current.bytes += bytes;
         notify();
     };
 

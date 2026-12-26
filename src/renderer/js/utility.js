@@ -33,10 +33,21 @@ export async function getSvgs(names) {
     return Object.fromEntries(names.map(name => [name, svgCache.get(name)]));
 }
 
+// Logos cover the same area of a square whatever their shape, so one size suits them all.
+// One twice as wide as high fills the square's width; a square one takes 71% of it.
+function evenOut(svg) {
+    // A size of its own would stretch it
+    return svg.replace(/<svg\b[^>]*>/, root => root.replace(/\s(?:width|height)="[^"]*"/g, '').replace(/viewBox="([^"]+)"/, (_, box) => {
+        const [x, y, width, height] = box.trim().split(/[\s,]+/).map(Number);
+        const side = Math.sqrt(width * height * Math.max(2, width / height, height / width));
+        return `viewBox="${x - (side - width) / 2} ${y - (side - height) / 2} ${side} ${side}"`;
+    }));
+}
+
 // As an image, so its ids cannot clash with another inline SVG's
 export async function svgImage(name) {
     const svg = (await getSvgs([name]))[name];
-    return svg ? `data:image/svg+xml,${encodeURIComponent(svg)}` : '';
+    return svg ? `data:image/svg+xml,${encodeURIComponent(evenOut(svg))}` : '';
 }
 
 export async function showSvgImages(container) {

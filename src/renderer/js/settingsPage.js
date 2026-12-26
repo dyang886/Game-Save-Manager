@@ -15,6 +15,15 @@ const ACCOUNT_LABELS = {
 
 const element = (id) => document.getElementById(`settings-${id}`);
 
+// Storage signed in to with a form: what each field is sent as and the element it is, and the one kept secret
+const FORMS = {
+    webdav: { fields: { url: 'url', username: 'username', password: 'password', folder: 'folder' }, secret: 'password', show: 'cloud.show_password', hide: 'cloud.hide_password' },
+    s3: {
+        fields: { endpoint: 'endpoint', region: 'region', bucket: 'bucket', accessKey: 'access-key', secretKey: 'secret-key', folder: 'folder' },
+        secret: 'secretKey', show: 'cloud.show_secret', hide: 'cloud.hide_secret',
+    },
+};
+
 let cloudState = null;
 let choosingFolder = false;  // while the browser has the folder page
 
@@ -82,31 +91,33 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }));
 
-    element('cloud-webdav').addEventListener('submit', async (event) => {
-        event.preventDefault();
-        setWaiting('connecting');
-        const error = await window.api.invoke('cloud-connect', 'webdav', webdavDetails());
-        setWaiting(null);
-        if (error) {
-            showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
-        } else {
-            element('webdav-password').value = '';
-            revealPassword(false);
-        }
-    });
+    for (const storage of Object.keys(FORMS)) {
+        element(`cloud-${storage}`).addEventListener('submit', async (event) => {
+            event.preventDefault();
+            setWaiting('connecting');
+            const error = await window.api.invoke('cloud-connect', storage, formDetails(storage));
+            setWaiting(null);
+            if (error) {
+                showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
+            } else {
+                secretField(storage).value = '';
+                revealSecret(storage, false);
+            }
+        });
 
-    element('webdav-reveal').addEventListener('click', () => revealPassword(element('webdav-password').type === 'password'));
+        element(`${storage}-reveal`).addEventListener('click', () => revealSecret(storage, secretField(storage).type === 'password'));
 
-    element('webdav-browse').addEventListener('click', async () => {
-        setWaiting('browsing');
-        const { folder, error } = await window.api.invoke('cloud-browse', 'webdav', webdavDetails());
-        setWaiting(null);
-        if (folder) {
-            element('webdav-folder').value = folder;
-        } else if (error) {
-            showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
-        }
-    });
+        element(`${storage}-browse`).addEventListener('click', async () => {
+            setWaiting('browsing');
+            const { folder, error } = await window.api.invoke('cloud-browse', storage, formDetails(storage));
+            setWaiting(null);
+            if (folder) {
+                element(`${storage}-folder`).value = folder;
+            } else if (error) {
+                showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
+            }
+        });
+    }
 
     element('cloud-sign-in-cancel').addEventListener('click', () => window.api.send('cloud-cancel-connect'));
     element('cloud-disconnect').addEventListener('click', () => window.api.invoke('cloud-disconnect'));
@@ -148,24 +159,25 @@ function selectSection(name) {
 const storageChoices = () => [...document.querySelectorAll('#settings-cloud-storage [data-storage]')];
 const chosenStorage = () => (storageChoices().find(choice => choice.getAttribute('aria-checked') === 'true') || storageChoices()[0]).dataset.storage;
 
-// Only the chosen storage's sign-in button, none while signing in; WebDAV has a form instead
+// Only the chosen storage's sign-in button, none while signing in; WebDAV and S3 have a form instead
 function selectStorage(storage, waiting = false) {
     storageChoices().forEach(choice => choice.setAttribute('aria-checked', String(choice.dataset.storage === storage)));
     document.querySelectorAll('[data-cloud-sign-in]').forEach((button) => {
         button.classList.toggle('hidden', waiting || button.dataset.cloudSignIn !== storage);
     });
-    element('cloud-webdav').classList.toggle('hidden', storage !== 'webdav');
+    for (const form of Object.keys(FORMS)) element(`cloud-${form}`).classList.toggle('hidden', storage !== form);
 }
 
-async function revealPassword(shown) {
-    const button = element('webdav-reveal');
-    element('webdav-password').type = shown ? 'text' : 'password';
+async function revealSecret(storage, shown) {
+    const button = element(`${storage}-reveal`);
+    secretField(storage).type = shown ? 'text' : 'password';
     button.setAttribute('aria-pressed', String(shown));
     button.querySelector('i').className = `fa-solid ${shown ? 'fa-eye-slash' : 'fa-eye'}`;
-    button.title = button.ariaLabel = await window.i18n.translate(shown ? 'cloud.hide_password' : 'cloud.show_password');
+    button.title = button.ariaLabel = await window.i18n.translate(FORMS[storage][shown ? 'hide' : 'show']);
 }
 
-const webdavDetails = () => Object.fromEntries(['url', 'username', 'password', 'folder'].map(field => [field, element(`webdav-${field}`).value]));
+const secretField = (storage) => element(`${storage}-${FORMS[storage].fields[FORMS[storage].secret]}`);
+const formDetails = (storage) => Object.fromEntries(Object.entries(FORMS[storage].fields).map(([name, id]) => [name, element(`${storage}-${id}`).value]));
 
 // The connected card shows one of these rows at a time
 function showCloudRow(name) {
@@ -201,7 +213,7 @@ const WAITING_TEXT = { signIn: 'cloud.sign_in_waiting', connecting: 'cloud.conne
 async function setWaiting(mode) {
     const waiting = Boolean(mode);
     selectStorage(chosenStorage(), waiting);
-    element('webdav-fields').disabled = waiting;
+    for (const storage of Object.keys(FORMS)) element(`${storage}-fields`).disabled = waiting;
     element('cloud-waiting').classList.toggle('hidden', !waiting);
     element('cloud-waiting').classList.toggle('flex', waiting);
     element('cloud-sign-in-cancel').classList.toggle('hidden', mode === 'connecting');
@@ -331,7 +343,7 @@ async function showSettingsModal(section = 'general') {
     const offered = storageChoices().map(choice => choice.dataset.storage);
     selectStorage(offered.includes(settings.cloudConnector) ? settings.cloudConnector : offered[0]);
     setWaiting(null);
-    revealPassword(false);
+    for (const storage of Object.keys(FORMS)) revealSecret(storage, false);
     await renderCloud();
     selectSection(section);
     modal.classList.add('flex');

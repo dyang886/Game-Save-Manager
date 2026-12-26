@@ -7,7 +7,7 @@ let applied = 0;
 const text = (key, values = {}) => window.i18n.translate(key, { ...values, interpolation: { escapeValue: false } });
 
 // For the status button tooltip and the settings card
-export const serviceLogo = (connector) => svgImage({ googleDrive: 'google-drive', oneDrive: 'onedrive', dropbox: 'dropbox', baidu: 'baidu-netdisk', webdav: 'webdav' }[connector]);
+export const serviceLogo = (connector) => svgImage({ googleDrive: 'google-drive', oneDrive: 'onedrive', dropbox: 'dropbox', baidu: 'baidu-netdisk', webdav: 'webdav', s3: 's3' }[connector]);
 
 export async function cloudStatusText(state) {
     if (state.phase === 'syncing') {
