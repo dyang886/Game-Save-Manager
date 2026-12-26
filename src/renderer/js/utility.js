@@ -78,6 +78,11 @@ export async function updateTranslations(container) {
         const i18nKey = element.getAttribute('data-i18n-placeholder');
         element.setAttribute('placeholder', await window.i18n.translate(i18nKey));
     });
+
+    // Tooltips
+    container.querySelectorAll('[data-i18n-title]').forEach(async element => {
+        element.title = await window.i18n.translate(element.dataset.i18nTitle);
+    });
 }
 
 function changeTheme(theme) {
@@ -111,7 +116,7 @@ export async function showAlert(type, message, modalContent) {
     };
 
     const alertElement = document.createElement('div');
-    alertElement.className = `flex ml-auto max-w-max items-center p-4 mb-2 rounded-lg ${alertClasses[type]} animate-fadeInShift`;
+    alertElement.className = `flex ml-auto max-w-max items-center p-4 mb-2 rounded-lg shadow-lg ring-1 ring-black/5 dark:ring-white/10 ${alertClasses[type]} animate-fadeInShift`;
 
     alertElement.innerHTML = `
         <i class="fa-solid ${icons[type]} shrink-0" aria-hidden="true"></i>
@@ -123,7 +128,7 @@ export async function showAlert(type, message, modalContent) {
 
     if (type === 'modal') {
         alertElement.innerHTML += `
-            <button type="button" class="ms-2 text-blue-500 text-sm font-medium underline" data-i18n="alert.learn_more">
+            <button type="button" class="ms-2 text-sm font-medium text-blue-600 underline dark:text-blue-400" data-i18n="alert.learn_more">
                 <span class="text-content">Learn More</span>
             </button>
         `;
@@ -135,7 +140,7 @@ export async function showAlert(type, message, modalContent) {
     } else {
         alertElement.innerHTML += `
             <button type="button"
-                class="ms-auto -mx-1.5 -my-1.5 rounded-lg p-1.5 inline-flex items-center justify-center h-8 w-8 hover:bg-opacity-75"
+                class="ms-2 -mx-1.5 -my-1.5 rounded-lg inline-flex items-center justify-center size-8 transition-colors duration-150 hover:bg-black/5 dark:hover:bg-white/10"
                 aria-label="Close">
                 <span class="sr-only">Close</span>
                 <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -231,7 +236,7 @@ export async function showInfoModal(modalTitle, modalContent, style = 'ok') {
             confirmButton.textContent = await window.i18n.translate('alert.yes');
         } else {
             noButton.style.display = 'none';
-            confirmButton.textContent = 'Ok';
+            confirmButton.textContent = 'OK';
         }
 
         modal.classList.add('flex');
@@ -393,14 +398,14 @@ export function updateProgress(progressId, progressTitle, percentage) {
     if (percentage === 'start') {
         const progressElement = document.createElement('div');
         progressElement.id = progressId;
-        progressElement.className = "ml-auto max-w-max p-4 mb-2 rounded-lg bg-blue-50 dark:bg-gray-800 animate-fadeIn";
+        progressElement.className = "ml-auto max-w-max p-4 mb-2 rounded-lg bg-blue-50 shadow-lg ring-1 ring-black/5 dark:ring-white/10 dark:bg-gray-800 animate-fadeIn";
         progressElement.innerHTML = `
             <div class="flex justify-between mb-1 text-sm font-medium text-blue-700 dark:text-white">
                 <span>${progressTitle}</span>
                 <span id="${progressId}-percentage">0%</span>
             </div>
             <div class="w-60 bg-gray-200 rounded-full h-2.5 dark:bg-gray-700">
-                <div id="${progressId}-bar" class="bg-blue-600 w-0 h-2.5 rounded-full"></div>
+                <div id="${progressId}-bar" class="bg-blue-600 w-0 h-2.5 rounded-full transition-[width] duration-200"></div>
             </div>
         `;
 
@@ -456,7 +461,7 @@ export function wrapNumberInput(input) {
     // Create controls
     const controls = document.createElement('div');
     controls.className = 'absolute right-0 top-0 bottom-0 flex flex-col w-7';
-    const btnClass = 'flex-1 flex items-center justify-center cursor-pointer text-gray-400 dark:text-gray-400 text-[0.6rem] hover:text-gray-800 dark:hover:text-white active:scale-125 transition-all duration-150';
+    const btnClass = 'flex-1 flex items-center justify-center cursor-pointer text-gray-400 text-[0.6rem] hover:text-gray-800 dark:hover:text-white active:scale-125 transition-all duration-150';
     controls.innerHTML = `
         <button type="button" tabindex="-1" data-action="increment" class="${btnClass} items-end pb-0.5 rounded-tr-lg">
             <i class="fa-solid fa-chevron-up"></i>

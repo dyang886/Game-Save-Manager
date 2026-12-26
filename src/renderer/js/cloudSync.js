@@ -134,18 +134,18 @@ async function renderOffers() {
         const button = (label, className, choice) => {
             const element = document.createElement('button');
             element.type = 'button';
-            element.className = `select-none font-medium rounded-lg text-sm px-4 py-2 ${className}`;
+            element.className = `btn btn-sm ${className}`;
             element.textContent = label;
             element.addEventListener('click', () => answerOffer(offer, choice));
             buttons.appendChild(element);
         };
         button(await text(conflict ? 'cloud.offer_use_theirs' : 'cloud.offer_restore', { device: offer.device }),
-            'text-white bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-700', 'restore');
+            'btn-primary', 'restore');
         if (conflict) {
-            button(await text('cloud.offer_keep_mine'), 'text-white bg-gray-500 hover:bg-gray-600 dark:bg-gray-500 dark:hover:bg-gray-600', 'keep');
+            button(await text('cloud.offer_keep_mine'), 'btn-secondary', 'keep');
         }
         button(await text('cloud.offer_dismiss'),
-            'text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600', 'dismiss');
+            'btn-ghost', 'dismiss');
         card.appendChild(buttons);
         return card;
     }));

@@ -80,6 +80,7 @@
         "pin_on_top": "置頂",
         "unpin": "取消置頂",
         "search_for_games": "搜尋遊戲",
+        "clear_search": "清除搜尋",
         "selected_games_count": "已選擇 {{count}}/{{total}} 個遊戲",
         "total_backup_size": "總存檔大小：{{size}}",
         "total_restore_size": "總備份大小：{{size}}",
@@ -156,8 +157,8 @@
         "folder_name": "資料夾名稱",
         "duplicate_names_title": "遊戲名稱重複",
         "duplicate_names_message": "請重新命名以下條目以確保唯一性：",
-        "unsaved_changes_title": "未儲存的變更",
-        "unsaved_changes_message": "您在自訂遊戲分頁中有未儲存的變更。是否不儲存並離開？"
+        "unsaved_changes_title": "確定要離開嗎？",
+        "unsaved_changes_message": "您對自訂遊戲的變更尚未儲存，離開後將會遺失。"
     },
     "alert": {
         "no_games_selected": "沒有選擇遊戲",
@@ -344,6 +345,7 @@
         "webdav_folder": "資料夾",
         "browse": "瀏覽",
         "connect": "連線",
+        "forget_details": "清除已儲存的資訊",
         "connecting": "正在連線...",
         "webdav_address_invalid": "請輸入伺服器位址，例如 https://example.com/dav",
         "http_local_only": "請對此伺服器使用 https://。http:// 僅允許用於區域網路。",

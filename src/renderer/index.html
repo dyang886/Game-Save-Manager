@@ -24,62 +24,62 @@
     </div>
 
     <!-- Modals -->
-    <div id="modal-overlay" class="hidden fixed inset-0 bg-black opacity-80 z-40"></div>
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-black/60 z-40 animate-fadeIn"></div>
     <div id="modal-info" tabindex="-1" aria-hidden="true"
-        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        class="dialog hidden">
         <div class="relative p-4 w-full max-w-2xl max-h-full">
-            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
-                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
-                    <h3 id="modal-info-title" class="text-xl font-semibold text-gray-900 dark:text-white"></h3>
+            <div class="dialog-card">
+                <div class="dialog-header">
+                    <h3 id="modal-info-title" class="dialog-title"></h3>
                     <button type="button" id="modal-info-close"
-                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        class="icon-btn ms-auto">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                         <span class="sr-only">Close modal</span>
                     </button>
                 </div>
 
                 <div
-                    class="wrap-break-word max-h-[calc(100vh-250px)] p-4 md:p-5 space-y-4 overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                    class="dialog-body scroll-area wrap-break-word">
                     <p id="modal-info-content" class="text-base leading-relaxed text-gray-500 dark:text-gray-400"></p>
                 </div>
 
                 <div
-                    class="flex items-center justify-end gap-3 p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
+                    class="dialog-footer">
                     <button type="button" id="modal-info-no"
-                        class="text-white bg-gray-500 hover:bg-gray-600 focus:outline-hidden font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-gray-500 dark:hover:bg-gray-600"
+                        class="btn btn-secondary"
                         style="display: none;">No</button>
                     <button type="button" id="modal-info-confirm"
-                        class="text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700">Ok/Yes</button>
+                        class="btn btn-primary">Ok/Yes</button>
                 </div>
             </div>
         </div>
     </div>
 
     <div id="modal-export" tabindex="-1" aria-hidden="true"
-        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        class="dialog hidden">
         <div class="relative p-4 w-full max-w-2xl max-h-full">
-            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
-                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
-                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white" data-i18n="alert.export_backups">
+            <div class="dialog-card">
+                <div class="dialog-header">
+                    <h3 class="dialog-title" data-i18n="alert.export_backups">
                         <i class="fa-solid fa-file-export mr-2"></i>
                         <span class="text-content">Export Backups</span>
                     </h3>
                     <button type="button" id="modal-export-close"
-                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        class="icon-btn ms-auto">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                         <span class="sr-only">Close modal</span>
                     </button>
                 </div>
 
-                <div class="p-4 md:p-5">
+                <div class="p-5">
                     <label data-i18n="alert.export_scope"
-                        class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                        class="field-label">
                         <span class="text-content">Export scope</span>
                     </label>
                     <div class="flex flex-col gap-2 mb-4">
                         <label class="flex items-center cursor-pointer">
                             <input type="radio" name="export-scope" value="all" checked
-                                class="w-4 h-4 text-blue-600 dark:text-blue-500 bg-gray-100 dark:bg-gray-700 dark:border-gray-600">
+                                class="check">
                             <span data-i18n="alert.export_all_games"
                                 class="ms-2 text-sm text-gray-900 dark:text-gray-300">
                                 <span class="text-content">All games</span>
@@ -87,7 +87,7 @@
                         </label>
                         <label class="flex items-center cursor-pointer">
                             <input type="radio" name="export-scope" value="restore"
-                                class="w-4 h-4 text-blue-600 dark:text-blue-500 bg-gray-100 dark:bg-gray-700 dark:border-gray-600">
+                                class="check">
                             <span data-i18n="alert.export_selected_restore"
                                 class="ms-2 text-sm text-gray-900 dark:text-gray-300">
                                 <span class="text-content">Selected games from restore table</span>
@@ -96,98 +96,102 @@
                     </div>
 
                     <label for="modal-export-count" data-i18n="alert.export_count"
-                        class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                        class="field-label">
                         <span class="text-content">Number of exports per game (ordered from newest to oldest)</span>
                     </label>
                     <input type="number" id="modal-export-count" aria-describedby="helper-text-explanation"
-                        class="mb-4 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:outline-hidden block w-full p-2.5 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
+                        class="field mb-4"
                         value="1" min="1" />
 
                     <label for="modal-export-path" data-i18n="alert.export_path"
-                        class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                        class="field-label">
                         <span class="text-content">Export path</span>
                     </label>
-                    <div class="flex mb-4">
+                    <div class="path-field">
                         <input type="text" id="modal-export-path" readonly
-                            class="grow bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-l-lg p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                            class="field" />
                         <button type="button" id="modal-export-select-path"
-                            class="text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-r-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
+                            class="path-btn">
                             <i class="fa-solid fa-folder-open"></i>
                         </button>
                     </div>
                 </div>
 
                 <div
-                    class="flex items-center justify-end p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
-                    <button type="button" id="modal-export-confirm"
-                        class="text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700"><i class="fa-solid fa-file-export mr-1"></i>Ok</button>
+                    class="dialog-footer">
+                    <button type="button" id="modal-export-confirm" data-i18n="main.export" class="btn btn-primary">
+                        <i class="fa-solid fa-file-export"></i>
+                        <span class="text-content">Export</span>
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
     <div id="modal-import" tabindex="-1" aria-hidden="true"
-        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        class="dialog hidden">
         <div class="relative p-4 w-full max-w-2xl max-h-full">
-            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
-                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
-                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white" data-i18n="alert.import_backups">
+            <div class="dialog-card">
+                <div class="dialog-header">
+                    <h3 class="dialog-title" data-i18n="alert.import_backups">
                         <i class="fa-solid fa-file-import mr-2"></i>
                         <span class="text-content">Import Backups</span>
                     </h3>
                     <button type="button" id="modal-import-close"
-                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        class="icon-btn ms-auto">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                         <span class="sr-only">Close modal</span>
                     </button>
                 </div>
 
-                <div class="p-4 md:p-5">
+                <div class="p-5">
                     <label for="modal-import-path" data-i18n="alert.gsmr_path"
-                        class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                        class="field-label">
                         <span class="text-content">GSM file path</span>
                     </label>
-                    <div class="flex mb-4">
+                    <div class="path-field">
                         <input type="text" id="modal-import-path" readonly
-                            class="grow bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-l-lg p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                            class="field" />
                         <button type="button" id="modal-import-select-path"
-                            class="text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-r-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
+                            class="path-btn">
                             <i class="fa-solid fa-folder-open"></i>
                         </button>
                     </div>
                 </div>
 
                 <div
-                    class="flex items-center justify-end p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
-                    <button type="button" id="modal-import-confirm"
-                        class="text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700"><i class="fa-solid fa-file-import mr-1"></i>Ok</button>
+                    class="dialog-footer">
+                    <button type="button" id="modal-import-confirm" data-i18n="main.import" class="btn btn-primary">
+                        <i class="fa-solid fa-file-import"></i>
+                        <span class="text-content">Import</span>
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
     <div id="modal-manage-backups" tabindex="-1" aria-hidden="true"
-        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        class="dialog hidden">
         <div class="relative p-4 w-full max-w-4xl max-h-full">
-            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
-                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
+            <div class="dialog-card">
+                <div class="dialog-header">
                     <div>
                         <h3 id="modal-manage-backups-title"
-                            class="text-xl font-semibold text-gray-900 dark:text-white mb-2">
+                            class="dialog-title mb-2">
                         </h3>
                         <div id="modal-manage-backups-header-info"
                             class="text-sm text-gray-600 dark:text-gray-400 space-y-1">
                         </div>
                     </div>
                     <button type="button" id="modal-manage-backups-close"
-                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        class="icon-btn ms-auto">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                         <span class="sr-only">Close modal</span>
                     </button>
                 </div>
 
                 <div
-                    class="break-all max-h-[calc(100vh-250px)] p-4 md:p-5 space-y-4 overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                    class="dialog-body scroll-area wrap-break-word">
                     <div id="modal-manage-backups-content"></div>
                 </div>
             </div>
@@ -195,29 +199,29 @@
     </div>
 
     <div id="modal-auto-backup" tabindex="-1" aria-hidden="true"
-        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        class="dialog hidden">
         <div class="relative p-4 w-full max-w-lg max-h-full">
-            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
-                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
-                    <h3 id="modal-auto-backup-title" class="text-xl font-semibold text-gray-900 dark:text-white">
+            <div class="dialog-card">
+                <div class="dialog-header">
+                    <h3 id="modal-auto-backup-title" class="dialog-title">
                         <i class="fa-solid fa-stopwatch pro-timer mr-2"></i>
                         <span class="text-content">Auto Backup</span>
                     </h3>
                     <button type="button" id="modal-auto-backup-close"
-                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        class="icon-btn ms-auto">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                         <span class="sr-only">Close modal</span>
                     </button>
                 </div>
 
-                <div class="p-4 md:p-5">
-                    <div id="modal-auto-backup-content"></div>
+                <div class="p-5">
+                    <div id="modal-auto-backup-content" class="flex flex-col gap-4"></div>
                 </div>
 
                 <div
-                    class="flex items-center justify-end p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
+                    class="dialog-footer">
                     <button type="button" id="modal-auto-backup-confirm"
-                        class="text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700">
+                        class="btn btn-primary">
                         <span class="text-content">Ok</span>
                     </button>
                 </div>
@@ -226,24 +230,24 @@
     </div>
 
     <div id="modal-hidden-games" tabindex="-1" aria-hidden="true"
-        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        class="dialog hidden">
         <div class="relative p-4 w-full max-w-4xl max-h-full">
-            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
-                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
-                    <h3 id="modal-hidden-games-title" class="text-xl font-semibold text-gray-900 dark:text-white"
+            <div class="dialog-card">
+                <div class="dialog-header">
+                    <h3 id="modal-hidden-games-title" class="dialog-title"
                         data-i18n="main.manage_hidden_games">
                         <i class="fa-solid fa-eye-slash mr-2"></i>
                         <span class="text-content">Manage Hidden Games</span>
                     </h3>
                     <button type="button" id="modal-hidden-games-close"
-                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        class="icon-btn ms-auto">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                         <span class="sr-only">Close modal</span>
                     </button>
                 </div>
 
                 <div
-                    class="wrap-break-word max-h-[calc(100vh-250px)] p-4 md:p-5 space-y-4 overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                    class="dialog-body scroll-area wrap-break-word">
                     <div id="modal-hidden-games-content"></div>
                 </div>
             </div>
@@ -251,23 +255,23 @@
     </div>
 
     <div id="modal-cloud-offers" tabindex="-1" aria-hidden="true"
-        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        class="dialog hidden">
         <div class="relative p-4 w-full max-w-2xl max-h-full">
-            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
-                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
-                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white" data-i18n="cloud.offers_title">
+            <div class="dialog-card">
+                <div class="dialog-header">
+                    <h3 class="dialog-title" data-i18n="cloud.offers_title">
                         <i class="fa-solid fa-cloud-arrow-down mr-2"></i>
                         <span class="text-content">Saves From Other Devices</span>
                     </h3>
                     <button type="button" id="modal-cloud-offers-close"
-                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        class="icon-btn ms-auto">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                         <span class="sr-only">Close modal</span>
                     </button>
                 </div>
 
                 <div
-                    class="max-h-[calc(100vh-250px)] p-4 md:p-5 overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                    class="dialog-body scroll-area">
                     <div id="modal-cloud-offers-content" class="space-y-3"></div>
                 </div>
             </div>
@@ -275,16 +279,16 @@
     </div>
 
     <div id="modal-settings" tabindex="-1" aria-hidden="true"
-        class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 max-h-[calc(100%-1rem)]">
+        class="dialog hidden">
         <div class="relative p-4 w-full max-w-4xl max-h-full">
-            <div class="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
-                <div class="flex items-start justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600">
-                    <h3 class="text-xl font-semibold text-gray-900 dark:text-white" data-i18n="settings.title">
+            <div class="dialog-card">
+                <div class="dialog-header">
+                    <h3 class="dialog-title" data-i18n="settings.title">
                         <i class="fa-solid fa-gear mr-2"></i>
                         <span class="text-content">Settings</span>
                     </h3>
                     <button type="button" id="modal-settings-close"
-                        class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+                        class="icon-btn ms-auto">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                         <span class="sr-only">Close modal</span>
                     </button>
@@ -294,52 +298,52 @@
                     <!-- Sections -->
                     <div id="settings-nav" class="w-56 shrink-0 p-3 space-y-1 border-e border-gray-200 dark:border-gray-600">
                         <button type="button" data-settings-section="general" data-i18n="settings.section_general"
-                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
                             <i class="fa-solid fa-sliders w-5 text-center"></i>
                             <span class="text-content">General</span>
                         </button>
                         <button type="button" data-settings-section="backups" data-i18n="settings.section_backups"
-                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
                             <i class="fa-solid fa-box-archive w-5 text-center"></i>
                             <span class="text-content">Backups</span>
                         </button>
                         <button type="button" data-settings-section="game-locations" data-i18n="settings.installLocs"
-                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
                             <i class="fa-solid fa-folder-open pro-folders w-5 text-center"></i>
                             <span class="text-content">Game Install Locations</span>
                         </button>
                         <button type="button" data-settings-section="accounts" data-i18n="settings.section_accounts"
-                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
                             <i class="fa-solid fa-id-card w-5 text-center"></i>
                             <span class="text-content">Accounts</span>
                         </button>
                         <button type="button" data-settings-section="cloud" data-i18n="cloud.section"
-                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start">
+                            class="select-none w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
                             <i class="fa-solid fa-cloud w-5 text-center"></i>
                             <span class="text-content">Cloud Sync</span>
                         </button>
                     </div>
 
                     <div
-                        class="grow min-w-0 p-5 overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                        class="grow min-w-0 p-5 scroll-area">
                         <!-- General -->
                         <div data-settings-panel="general">
                             <label for="settings-theme" data-i18n="settings.theme"
-                                class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                class="field-label">
                                 <span class="text-content select-none">Theme</span>
                             </label>
                             <select id="settings-theme"
-                                class="select-none mb-4 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white">
+                                class="field select mb-4">
                                 <option class="text-content" data-i18n="settings.dark" value="dark">Dark</option>
                                 <option class="text-content" data-i18n="settings.light" value="light">Light</option>
                             </select>
 
                             <label for="settings-language" data-i18n="settings.language"
-                                class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                class="field-label">
                                 <span class="text-content select-none">Language</span>
                             </label>
                             <select id="settings-language"
-                                class="select-none mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white">
+                                class="field select mb-5">
                                 <option value="en_US">English (US)</option>
                                 <option value="zh_CN">简体中文</option>
                                 <option value="zh_TW">繁體中文</option>
@@ -347,22 +351,22 @@
                             </select>
 
                             <div class="flex items-center mb-4" data-i18n="settings.launch_at_startup">
-                                <input id="settings-launch-at-startup" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <input id="settings-launch-at-startup" type="checkbox" value="" class="check">
                                 <label for="settings-launch-at-startup" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Launch at startup</label>
                             </div>
 
                             <div class="flex items-center mb-4" data-i18n="settings.minimize_to_tray_on_close">
-                                <input id="settings-minimize-to-tray-on-close" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <input id="settings-minimize-to-tray-on-close" type="checkbox" value="" class="check">
                                 <label for="settings-minimize-to-tray-on-close" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Minimize to system tray on close</label>
                             </div>
 
                             <div class="flex items-center mb-4" data-i18n="settings.auto_app_update">
-                                <input id="settings-auto-app-update" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <input id="settings-auto-app-update" type="checkbox" value="" class="check">
                                 <label for="settings-auto-app-update" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Check software update automatically</label>
                             </div>
 
                             <div class="flex items-center" data-i18n="settings.auto_db_update">
-                                <input id="settings-auto-db-update" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <input id="settings-auto-db-update" type="checkbox" value="" class="check">
                                 <label for="settings-auto-db-update" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Update database automatically</label>
                             </div>
                         </div>
@@ -370,28 +374,28 @@
                         <!-- Backups -->
                         <div data-settings-panel="backups" class="hidden">
                             <label for="settings-backup-path" data-i18n="settings.backupPath"
-                                class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                class="field-label">
                                 <span class="text-content select-none">Backup Save Path</span>
                             </label>
-                            <div class="flex mb-4">
+                            <div class="path-field mb-4">
                                 <input type="text" id="settings-backup-path" readonly
-                                    class="grow min-w-0 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-l-lg p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                    class="field" />
                                 <button type="button" id="settings-select-backup-path"
-                                    class="text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-r-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
+                                    class="path-btn">
                                     <i class="fa-solid fa-folder-open"></i>
                                 </button>
                             </div>
 
                             <label for="settings-max-backups" data-i18n="settings.maxBackups"
-                                class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                class="field-label">
                                 <span class="text-content select-none">Maximum Local Backups Per Game</span>
                             </label>
                             <input type="number" id="settings-max-backups"
-                                class="mb-5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:outline-hidden block w-full p-2.5 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
+                                class="field mb-5"
                                 min="1" max="1000" />
 
                             <div class="flex items-center mb-4" data-i18n="settings.archive_backups">
-                                <input id="settings-archive-backups" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <input id="settings-archive-backups" type="checkbox" value="" class="check">
                                 <label for="settings-archive-backups" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Back up as zip</label>
                                 <span id="settings-archive-backups-hint" data-i18n="cloud.zip_required" class="hidden ms-3 text-sm text-gray-500 dark:text-gray-400">
                                     <span class="text-content select-none">Always on while cloud sync is connected</span>
@@ -399,7 +403,7 @@
                             </div>
 
                             <div class="relative flex items-center mb-4">
-                                <input id="settings-skip-save-conflict" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <input id="settings-skip-save-conflict" type="checkbox" value="" class="check">
                                 <label for="settings-skip-save-conflict" data-i18n="settings.skip_save_conflict" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Skip save conflict warning</label>
                                 <span tabindex="0" class="group ms-2 inline-flex cursor-help text-gray-400 hover:text-blue-600 focus:text-blue-600 focus:outline-hidden dark:hover:text-blue-400 dark:focus:text-blue-400">
                                     <i class="fa-solid fa-circle-info"></i>
@@ -408,7 +412,7 @@
                             </div>
 
                             <div class="relative flex items-center mb-4">
-                                <input id="settings-exact-restore" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <input id="settings-exact-restore" type="checkbox" value="" class="check">
                                 <label for="settings-exact-restore" data-i18n="settings.exact_restore" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Exact restore</label>
                                 <span tabindex="0" class="group ms-2 inline-flex cursor-help text-gray-400 hover:text-blue-600 focus:text-blue-600 focus:outline-hidden dark:hover:text-blue-400 dark:focus:text-blue-400">
                                     <i class="fa-solid fa-circle-info"></i>
@@ -417,7 +421,7 @@
                             </div>
 
                             <div class="relative flex items-center">
-                                <input id="settings-save-uninstalled-games" type="checkbox" value="" class="shrink-0 w-4 h-4 text-blue-600 bg-gray-100 rounded-sm dark:ring-offset-gray-800 dark:bg-gray-700">
+                                <input id="settings-save-uninstalled-games" type="checkbox" value="" class="check">
                                 <label for="settings-save-uninstalled-games" data-i18n="settings.save_uninstalled_games" class="select-none ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 text-content">Display uninstalled games</label>
                                 <span tabindex="0" class="group ms-2 inline-flex cursor-help text-gray-400 hover:text-blue-600 focus:text-blue-600 focus:outline-hidden dark:hover:text-blue-400 dark:focus:text-blue-400">
                                     <i class="fa-solid fa-circle-info"></i>
@@ -429,46 +433,46 @@
                         <!-- Game install locations -->
                         <div data-settings-panel="game-locations" class="hidden">
                             <button type="button" id="settings-auto-detect-paths" data-i18n="settings.autoDetect"
-                                class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 mb-4 dark:bg-blue-600 dark:hover:bg-blue-700">
-                                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>
+                                class="btn btn-primary mb-4">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
                                 <span class="text-content">Auto Detect</span>
                             </button>
 
                             <div id="settings-game-paths"></div>
 
                             <button type="button" id="settings-add-path" data-i18n="settings.addPath"
-                                class="select-none text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 mt-2 dark:bg-green-500 dark:hover:bg-green-600">
-                                <i class="fa-solid fa-plus mr-1"></i>
+                                class="btn btn-success mt-2">
+                                <i class="fa-solid fa-plus"></i>
                                 <span class="text-content">Add Another Path</span>
                             </button>
                         </div>
 
                         <!-- Accounts -->
                         <div data-settings-panel="accounts" class="hidden">
-                            <div data-i18n="alert.detected_accounts" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                            <div data-i18n="alert.detected_accounts" class="field-label">
                                 <span class="text-content select-none">Detected Accounts</span>
                             </div>
                             <div id="settings-accounts" class="mb-5 p-4 rounded-lg space-y-2 bg-gray-50 dark:bg-gray-600"></div>
 
-                            <div data-i18n="alert.backup_scope" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                            <div data-i18n="alert.backup_scope" class="field-label">
                                 <span class="text-content select-none">Backup Scope</span>
                             </div>
                             <div class="flex flex-col gap-2 mt-2 mb-5">
                                 <label class="flex items-center cursor-pointer">
-                                    <input id="settings-backup-scope-current" type="radio" name="settings-backup-scope" class="w-4 h-4 text-blue-600 dark:text-blue-500 bg-gray-100 dark:bg-gray-700 dark:border-gray-600">
+                                    <input id="settings-backup-scope-current" type="radio" name="settings-backup-scope" class="check">
                                     <span data-i18n="alert.current_account_only" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">
                                         <span class="text-content select-none">Current Account Only</span>
                                     </span>
                                 </label>
                                 <label class="flex items-center cursor-pointer">
-                                    <input id="settings-backup-scope-all" type="radio" name="settings-backup-scope" class="w-4 h-4 text-blue-600 dark:text-blue-500 bg-gray-100 dark:bg-gray-700 dark:border-gray-600">
+                                    <input id="settings-backup-scope-all" type="radio" name="settings-backup-scope" class="check">
                                     <span data-i18n="alert.all_accounts" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">
                                         <span class="text-content select-none">All Accounts</span>
                                     </span>
                                 </label>
                             </div>
 
-                            <div class="p-3 rounded-lg border bg-blue-50 border-blue-200 dark:bg-blue-900 dark:border-blue-800">
+                            <div class="p-3 rounded-lg border bg-blue-50 border-blue-200 dark:bg-blue-900/30 dark:border-blue-800">
                                 <p class="text-sm text-blue-800 dark:text-blue-200">
                                     <strong data-i18n="alert.note" class="text-content">Note: </strong><span data-i18n="alert.account_backup_note" class="text-content"></span>
                                 </p>
@@ -478,7 +482,7 @@
                         <!-- Cloud sync -->
                         <div data-settings-panel="cloud" class="hidden">
                             <div id="settings-cloud-setup">
-                                <p data-i18n="cloud.storage" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                <p data-i18n="cloud.storage" class="field-label">
                                     <span class="text-content select-none">Storage</span>
                                 </p>
                                 <div id="settings-cloud-storage" role="radiogroup" class="grid grid-cols-2 gap-3 mb-4">
@@ -515,70 +519,75 @@
                                 </div>
 
                                 <button type="button" data-cloud-sign-in="googleDrive" data-i18n="cloud.google_sign_in"
-                                    class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                    <img data-svg="google" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
+                                    class="hidden btn btn-sign-in mb-5">
+                                    <img data-svg="google" alt="" class="size-6.5 -my-1.5 -ml-1 shrink-0">
                                     <span class="text-content">Sign in with Google</span>
                                 </button>
                                 <button type="button" data-cloud-sign-in="oneDrive" data-i18n="cloud.microsoft_sign_in"
-                                    class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                    <img data-svg="microsoft" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
+                                    class="hidden btn btn-sign-in mb-5">
+                                    <img data-svg="microsoft" alt="" class="size-6.5 -my-1.5 -ml-1 shrink-0">
                                     <span class="text-content">Sign in with Microsoft</span>
                                 </button>
                                 <button type="button" data-cloud-sign-in="dropbox" data-i18n="cloud.dropbox_sign_in"
-                                    class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                    <img data-svg="dropbox" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
+                                    class="hidden btn btn-sign-in mb-5">
+                                    <img data-svg="dropbox" alt="" class="size-6.5 -my-1.5 -ml-1 shrink-0">
                                     <span class="text-content">Sign in with Dropbox</span>
                                 </button>
                                 <button type="button" data-cloud-sign-in="baidu" data-i18n="cloud.baidu_sign_in"
-                                    class="hidden select-none font-medium rounded-lg text-sm px-5 py-2.5 mb-5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                    <img data-svg="baidu" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
+                                    class="hidden btn btn-sign-in mb-5">
+                                    <img data-svg="baidu" alt="" class="size-6.5 -my-1.5 -ml-1 shrink-0">
                                     <span class="text-content">Sign in with Baidu</span>
                                 </button>
                                 <!-- Signed in with a form rather than in the browser -->
                                 <form id="settings-cloud-webdav" class="hidden mb-5" autocomplete="off" novalidate>
                                     <fieldset id="settings-webdav-fields" class="grid grid-cols-2 gap-3">
                                         <div class="col-span-2">
-                                            <label for="settings-webdav-url" data-i18n="cloud.webdav_address" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-webdav-url" data-i18n="cloud.webdav_address" class="field-label">
                                                 <span class="text-content select-none">Server Address</span>
                                             </label>
-                                            <input type="text" id="settings-webdav-url" placeholder="https://example.com/dav" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                            <input type="text" id="settings-webdav-url" placeholder="https://example.com/dav" spellcheck="false" class="field" />
                                         </div>
                                         <div>
-                                            <label for="settings-webdav-username" data-i18n="cloud.webdav_username" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-webdav-username" data-i18n="cloud.webdav_username" class="field-label">
                                                 <span class="text-content select-none">Username</span>
                                             </label>
-                                            <input type="text" id="settings-webdav-username" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                            <input type="text" id="settings-webdav-username" spellcheck="false" class="field" />
                                         </div>
                                         <div>
-                                            <label for="settings-webdav-password" data-i18n="cloud.webdav_password" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-webdav-password" data-i18n="cloud.webdav_password" class="field-label">
                                                 <span class="text-content select-none">Password</span>
                                             </label>
                                             <div class="relative">
-                                                <input type="password" id="settings-webdav-password" autocomplete="new-password" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 pe-10 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                                <input type="password" id="settings-webdav-password" autocomplete="new-password" class="field pe-10" />
                                                 <button type="button" id="settings-webdav-reveal" aria-pressed="false"
-                                                    class="absolute inset-y-0 end-0 flex items-center px-3 text-gray-500 hover:text-gray-900 disabled:pointer-events-none dark:text-gray-400 dark:hover:text-white">
+                                                    class="absolute inset-y-0 end-0 flex items-center px-2.5 text-gray-400 transition-colors duration-150 hover:text-gray-900 disabled:pointer-events-none dark:hover:text-white">
                                                     <i class="fa-solid fa-eye"></i>
                                                 </button>
                                             </div>
                                         </div>
                                         <div class="col-span-2">
-                                            <label for="settings-webdav-folder" data-i18n="cloud.webdav_folder" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-webdav-folder" data-i18n="cloud.webdav_folder" class="field-label">
                                                 <span class="text-content select-none">Folder</span>
                                             </label>
                                             <div class="flex gap-2">
-                                                <input type="text" id="settings-webdav-folder" value="/Game Save Manager" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white min-w-0" />
+                                                <input type="text" id="settings-webdav-folder" value="/Game Save Manager" spellcheck="false" class="field min-w-0" />
                                                 <button type="button" id="settings-webdav-browse" data-i18n="cloud.browse"
-                                                    class="shrink-0 select-none font-medium rounded-lg text-sm px-4 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 disabled:opacity-60 disabled:pointer-events-none dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                                    <i class="fa-solid fa-folder-open mr-1"></i>
+                                                    class="btn btn-sign-in shrink-0 px-4">
+                                                    <i class="fa-solid fa-folder-open"></i>
                                                     <span class="text-content">Browse</span>
                                                 </button>
                                             </div>
                                         </div>
-                                        <div class="col-span-2">
+                                        <div class="col-span-2 flex items-center justify-between gap-2">
                                             <button type="submit" id="settings-webdav-connect" data-i18n="cloud.connect"
-                                                class="select-none font-medium rounded-lg text-sm px-5 py-2.5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 disabled:opacity-60 disabled:pointer-events-none dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                                <img data-svg="webdav" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
+                                                class="btn btn-sign-in">
+                                                <img data-svg="webdav" alt="" class="size-6.5 -my-1.5 -ml-1 shrink-0">
                                                 <span class="text-content">Connect</span>
+                                            </button>
+                                            <button type="button" id="settings-webdav-forget" data-i18n="cloud.forget_details"
+                                                class="btn btn-ghost hidden">
+                                                <i class="fa-solid fa-eraser"></i>
+                                                <span class="text-content">Forget Saved Details</span>
                                             </button>
                                         </div>
                                     </fieldset>
@@ -586,59 +595,64 @@
                                 <form id="settings-cloud-s3" class="hidden mb-5" autocomplete="off" novalidate>
                                     <fieldset id="settings-s3-fields" class="grid grid-cols-2 gap-3">
                                         <div class="col-span-2">
-                                            <label for="settings-s3-endpoint" data-i18n="cloud.s3_endpoint" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-s3-endpoint" data-i18n="cloud.s3_endpoint" class="field-label">
                                                 <span class="text-content select-none">Endpoint</span>
                                             </label>
-                                            <input type="text" id="settings-s3-endpoint" spellcheck="false" placeholder="https://s3.example.com" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                            <input type="text" id="settings-s3-endpoint" spellcheck="false" placeholder="https://s3.example.com" class="field" />
                                         </div>
                                         <div>
-                                            <label for="settings-s3-region" data-i18n="cloud.s3_region" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-s3-region" data-i18n="cloud.s3_region" class="field-label">
                                                 <span class="text-content select-none">Region</span>
                                             </label>
-                                            <input type="text" id="settings-s3-region" spellcheck="false" data-i18n-placeholder="cloud.s3_region_auto" placeholder="Automatic" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                            <input type="text" id="settings-s3-region" spellcheck="false" data-i18n-placeholder="cloud.s3_region_auto" placeholder="Automatic" class="field" />
                                         </div>
                                         <div>
-                                            <label for="settings-s3-bucket" data-i18n="cloud.s3_bucket" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-s3-bucket" data-i18n="cloud.s3_bucket" class="field-label">
                                                 <span class="text-content select-none">Bucket</span>
                                             </label>
-                                            <input type="text" id="settings-s3-bucket" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                            <input type="text" id="settings-s3-bucket" spellcheck="false" class="field" />
                                         </div>
                                         <div>
-                                            <label for="settings-s3-access-key" data-i18n="cloud.s3_access_key" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-s3-access-key" data-i18n="cloud.s3_access_key" class="field-label">
                                                 <span class="text-content select-none">Access Key ID</span>
                                             </label>
-                                            <input type="text" id="settings-s3-access-key" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                            <input type="text" id="settings-s3-access-key" spellcheck="false" class="field" />
                                         </div>
                                         <div>
-                                            <label for="settings-s3-secret-key" data-i18n="cloud.s3_secret_key" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-s3-secret-key" data-i18n="cloud.s3_secret_key" class="field-label">
                                                 <span class="text-content select-none">Secret Access Key</span>
                                             </label>
                                             <div class="relative">
-                                                <input type="password" id="settings-s3-secret-key" autocomplete="new-password" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 pe-10 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                                                <input type="password" id="settings-s3-secret-key" autocomplete="new-password" class="field pe-10" />
                                                 <button type="button" id="settings-s3-reveal" aria-pressed="false"
-                                                    class="absolute inset-y-0 end-0 flex items-center px-3 text-gray-500 hover:text-gray-900 disabled:pointer-events-none dark:text-gray-400 dark:hover:text-white">
+                                                    class="absolute inset-y-0 end-0 flex items-center px-2.5 text-gray-400 transition-colors duration-150 hover:text-gray-900 disabled:pointer-events-none dark:hover:text-white">
                                                     <i class="fa-solid fa-eye"></i>
                                                 </button>
                                             </div>
                                         </div>
                                         <div class="col-span-2">
-                                            <label for="settings-s3-folder" data-i18n="cloud.s3_folder" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                                            <label for="settings-s3-folder" data-i18n="cloud.s3_folder" class="field-label">
                                                 <span class="text-content select-none">Folder</span>
                                             </label>
                                             <div class="flex gap-2">
-                                                <input type="text" id="settings-s3-folder" value="/Game Save Manager" spellcheck="false" class="rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 disabled:opacity-60 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white min-w-0" />
+                                                <input type="text" id="settings-s3-folder" value="/Game Save Manager" spellcheck="false" class="field min-w-0" />
                                                 <button type="button" id="settings-s3-browse" data-i18n="cloud.browse"
-                                                    class="shrink-0 select-none font-medium rounded-lg text-sm px-4 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 disabled:opacity-60 disabled:pointer-events-none dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                                    <i class="fa-solid fa-folder-open mr-1"></i>
+                                                    class="btn btn-sign-in shrink-0 px-4">
+                                                    <i class="fa-solid fa-folder-open"></i>
                                                     <span class="text-content">Browse</span>
                                                 </button>
                                             </div>
                                         </div>
-                                        <div class="col-span-2">
+                                        <div class="col-span-2 flex items-center justify-between gap-2">
                                             <button type="submit" id="settings-s3-connect" data-i18n="cloud.connect"
-                                                class="select-none font-medium rounded-lg text-sm px-5 py-2.5 border border-gray-300 bg-white text-gray-900 hover:bg-gray-100 disabled:opacity-60 disabled:pointer-events-none dark:border-gray-500 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-900">
-                                                <img data-svg="s3" alt="" class="inline-block size-6.5 -mt-1.5 -mb-1 -ml-0.5 mr-1.5">
+                                                class="btn btn-sign-in">
+                                                <img data-svg="s3" alt="" class="size-6.5 -my-1.5 -ml-1 shrink-0">
                                                 <span class="text-content">Connect</span>
+                                            </button>
+                                            <button type="button" id="settings-s3-forget" data-i18n="cloud.forget_details"
+                                                class="btn btn-ghost hidden">
+                                                <i class="fa-solid fa-eraser"></i>
+                                                <span class="text-content">Forget Saved Details</span>
                                             </button>
                                         </div>
                                     </fieldset>
@@ -647,7 +661,7 @@
                                     <i class="fa-solid fa-circle-notch fa-spin"></i>
                                     <span id="settings-cloud-waiting-text" data-i18n="cloud.sign_in_waiting"><span class="text-content select-none">Finish signing in in your browser...</span></span>
                                     <button type="button" id="settings-cloud-sign-in-cancel" data-i18n="cloud.cancel"
-                                        class="select-none font-medium rounded-lg text-sm px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600">
+                                        class="btn btn-sm btn-ghost">
                                         <span class="text-content">Cancel</span>
                                     </button>
                                 </div>
@@ -676,38 +690,38 @@
                                     <i class="fa-solid fa-circle-notch fa-spin"></i>
                                     <span id="settings-cloud-choosing-text" data-i18n="cloud.choose_folder_waiting"><span class="text-content select-none">Choose a folder in your browser...</span></span>
                                     <button type="button" id="settings-cloud-choose-cancel" data-i18n="cloud.cancel"
-                                        class="select-none font-medium rounded-lg text-sm px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-600">
+                                        class="btn btn-sm btn-ghost">
                                         <span class="text-content">Cancel</span>
                                     </button>
                                 </div>
                                 <div id="settings-cloud-actions" class="flex flex-wrap gap-2 mt-4">
                                     <button type="button" id="settings-cloud-sync-now" data-i18n="cloud.sync_now"
-                                        class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-                                        <i class="fa-solid fa-arrows-rotate mr-1"></i>
+                                        class="btn btn-sm btn-primary">
+                                        <i class="fa-solid fa-arrows-rotate"></i>
                                         <span class="text-content">Sync Now</span>
                                     </button>
                                     <button type="button" id="settings-cloud-change-folder" data-i18n="cloud.change_folder"
-                                        class="hidden select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-                                        <i class="fa-solid fa-folder-tree pro-folder-arrow-right mr-1"></i>
+                                        class="hidden btn btn-sm btn-primary">
+                                        <i class="fa-solid fa-folder-tree pro-folder-arrow-right"></i>
                                         <span class="text-content">Change Folder</span>
                                     </button>
                                     <button type="button" id="settings-cloud-disconnect" data-i18n="cloud.disconnect"
-                                        class="select-none text-white bg-gray-500 hover:bg-gray-600 font-medium rounded-lg text-sm px-4 py-2 dark:bg-gray-500 dark:hover:bg-gray-600">
-                                        <i class="fa-solid fa-link-slash mr-1"></i>
+                                        class="btn btn-sm btn-secondary">
+                                        <i class="fa-solid fa-link-slash"></i>
                                         <span class="text-content">Disconnect</span>
                                     </button>
                                 </div>
                             </div>
 
-                            <label for="settings-device-name" data-i18n="cloud.device_name" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                            <label for="settings-device-name" data-i18n="cloud.device_name" class="field-label">
                                 <span class="text-content select-none">This Device's Name</span>
                             </label>
-                            <input type="text" id="settings-device-name" maxlength="40" class="mb-4 rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                            <input type="text" id="settings-device-name" maxlength="40" class="field mb-4" />
 
-                            <label for="settings-cloud-backups-per-game" data-i18n="cloud.backups_per_game" class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">
+                            <label for="settings-cloud-backups-per-game" data-i18n="cloud.backups_per_game" class="field-label">
                                 <span class="text-content select-none">Maximum Cloud Backups Per Game</span>
                             </label>
-                            <input type="number" id="settings-cloud-backups-per-game" class="mb-2 rounded-lg block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm focus:outline-hidden p-2.5 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" min="1" max="1000" />
+                            <input type="number" id="settings-cloud-backups-per-game" class="field mb-2" min="1" max="1000" />
                             <p data-i18n="cloud.backups_per_game_hint" class="text-sm text-gray-500 dark:text-gray-400">
                                 <span class="text-content select-none">Permanent backups are always synced and do not count toward this limit</span>
                             </p>
@@ -716,10 +730,10 @@
                 </div>
 
                 <div
-                    class="flex items-center justify-end p-4 md:p-5 border-t border-gray-200 rounded-b dark:border-gray-600">
+                    class="dialog-footer">
                     <button type="button" id="settings-save" data-i18n="settings.save_settings"
-                        class="select-none text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700">
-                        <i class="fa-solid fa-floppy-disk mr-1"></i>
+                        class="btn btn-primary">
+                        <i class="fa-solid fa-floppy-disk"></i>
                         <span class="text-content">Save Settings</span>
                     </button>
                 </div>
@@ -733,7 +747,7 @@
             data-tabs-toggle="#main-tab-content" role="tablist">
             <li class="me-2" role="presentation">
                 <button
-                    class="select-none inline-block p-4 border-b-2 rounded-t-lg hover:text-gray-600 hover:border-gray-300 dark:hover:text-gray-300"
+                    class="select-none inline-block p-4 border-b-2 rounded-t-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500"
                     id="backup-tab" data-tabs-target="#backup" type="button" role="tab" aria-controls="backup"
                     aria-selected="false" data-i18n="main.backup">
                     <i class="fa-solid fa-box-archive pro-box-arrow-down mr-2"></i>
@@ -742,7 +756,7 @@
             </li>
             <li class="me-2" role="presentation">
                 <button
-                    class="select-none inline-block p-4 border-b-2 rounded-t-lg hover:text-gray-600 hover:border-gray-300 dark:hover:text-gray-300"
+                    class="select-none inline-block p-4 border-b-2 rounded-t-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500"
                     id="restore-tab" data-tabs-target="#restore" type="button" role="tab" aria-controls="restore"
                     aria-selected="false" data-i18n="main.restore">
                     <i class="fa-solid fa-rotate-left pro-box-arrow-up mr-2"></i>
@@ -751,7 +765,7 @@
             </li>
             <li role="presentation">
                 <button
-                    class="select-none inline-block p-4 border-b-2 rounded-t-lg hover:text-gray-600 hover:border-gray-300 dark:hover:text-gray-300"
+                    class="select-none inline-block p-4 border-b-2 rounded-t-lg transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500"
                     id="custom-tab" data-tabs-target="#custom" type="button" role="tab" aria-controls="custom"
                     aria-selected="false" data-i18n="main.custom">
                     <i class="fa-solid fa-file-circle-plus mr-2"></i>
@@ -800,10 +814,10 @@
                     </p>
                     <p id="backup-summary-total-failed-container" class="hidden mb-4"
                         data-i18n="summary.total_backup_failed">
-                        <i class="fa-solid fa-xmark mr-1 text-red-700"></i>
+                        <i class="fa-solid fa-xmark mr-1 text-red-600 dark:text-red-400"></i>
                         <span id="backup-summary-total-failed" class="text-content">Failed to backup x games</span>
                         <button id="backup-failed-learn-more" type="button"
-                            class="ms-2 text-blue-500 text-lg font-medium underline" data-i18n="alert.learn_more">
+                            class="ms-2 text-lg font-medium text-blue-600 underline dark:text-blue-400" data-i18n="alert.learn_more">
                             <span class="text-content">Learn More</span>
                         </button>
                     </p>
@@ -821,8 +835,8 @@
 
                 <div class="mt-8">
                     <button id="backup-summary-done" type="button" data-i18n="summary.done"
-                        class="animate-fadeIn hidden text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-                        <i class="fa-solid fa-check mr-1"></i>
+                        class="animate-fadeIn hidden btn btn-primary">
+                        <i class="fa-solid fa-check"></i>
                         <span class="text-content">Done</span>
                     </button>
                 </div>
@@ -831,69 +845,73 @@
             <!-- Backup content -->
             <div id="backup-content" class="hidden">
                 <div class="pb-4 bg-white dark:bg-gray-900 sticky top-0 flex flex-row justify-between items-center">
-                    <label for="table-search" class="sr-only">Search</label>
+                    <label for="backup-search" class="sr-only">Search</label>
                     <div class="relative mt-1">
                         <div
                             class="absolute inset-y-0 rtl:inset-r-0 inset-s-0 flex items-center ps-3 pointer-events-none">
                             <i class="fa-solid fa-magnifying-glass text-gray-500 dark:text-gray-400" aria-hidden="true"></i>
                         </div>
                         <input type="text" id="backup-search"
-                            class="block py-2 pt-2 ps-10 text-sm text-gray-900 border border-gray-300 rounded-lg w-80 bg-gray-50 focus:outline-hidden dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
-                            data-i18n-placeholder="main.search_for_games">
+                            class="peer field w-80 py-2 px-10 dark:bg-gray-700"
+                            data-i18n-placeholder="main.search_for_games" placeholder="Search for games">
+                        <button type="button" id="backup-search-clear" data-i18n-title="main.clear_search"
+                            class="absolute inset-y-0 end-0 flex items-center px-3 text-gray-400 transition-colors duration-150 hover:text-gray-900 peer-placeholder-shown:hidden dark:hover:text-white">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
                     </div>
                     <div class="text-right">
                         <p id="backup-selected-count" class="text-lg text-gray-900 dark:text-white"></p>
-                        <p id="backup-selected-size" class="text-sm text-gray-500 dark:text-gray-40e"></p>
+                        <p id="backup-selected-size" class="text-sm text-gray-500 dark:text-gray-400"></p>
                     </div>
                 </div>
 
                 <!-- Backup table -->
                 <div
-                    class="table-container table-height shadow-md rounded-lg overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                    class="table-container table-height scroll-area rounded-lg shadow-md">
                     <table class="w-full table-fixed text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
                         <thead
-                            class="sticky top-0 text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                            class="table-head sticky top-0 z-10">
                             <tr>
                                 <th scope="col" class="w-[6%] py-3 pl-4">
                                     <div class="flex items-center">
                                         <input id="backup-checkbox-all-search" type="checkbox"
-                                            class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded-sm focus:outline-hidden dark:ring-offset-gray-800 dark:bg-gray-700 dark:border-gray-600">
+                                            class="check">
                                         <label for="backup-checkbox-all-search" class="sr-only">checkbox</label>
                                     </div>
                                 </th>
                                 <th scope="col" class="pr-6 py-3 w-[26%]" data-sort-key="title" aria-sort="none">
                                     <button type="button" data-i18n="main.game_name"
                                         class="sort-header flex w-full items-center gap-1.5 text-left uppercase text-inherit transition-colors duration-150 hover:text-gray-900 dark:hover:text-white">
-                                        <span class="text-content truncate">Game Name</span>
+                                        <span class="text-content line-clamp-2">Game Name</span>
                                         <i
                                             class="sort-indicator fa-solid fa-sort shrink-0 text-gray-300 dark:text-gray-500"></i>
                                     </button>
                                 </th>
-                                <th scope="col" class="px-6 py-3 w-[21%]" data-sort-key="platform" aria-sort="none">
+                                <th scope="col" class="px-6 py-3 w-[20%]" data-sort-key="platform" aria-sort="none">
                                     <button type="button" data-i18n="main.supported_plats"
                                         class="sort-header flex w-full items-center gap-1.5 text-left uppercase text-inherit transition-colors duration-150 hover:text-gray-900 dark:hover:text-white">
-                                        <span class="text-content truncate">Supported Platforms</span>
+                                        <span class="text-content line-clamp-2">Supported Platforms</span>
                                         <i
                                             class="sort-indicator fa-solid fa-sort shrink-0 text-gray-300 dark:text-gray-500"></i>
                                     </button>
                                 </th>
-                                <th scope="col" class="px-6 py-3 w-[16%]" data-sort-key="size" aria-sort="none">
+                                <th scope="col" class="px-4 py-3 w-[16%]" data-sort-key="size" aria-sort="none">
                                     <button type="button" data-i18n="main.save_size"
                                         class="sort-header flex w-full items-center gap-1.5 text-left uppercase text-inherit transition-colors duration-150 hover:text-gray-900 dark:hover:text-white">
-                                        <span class="text-content truncate">Save Size</span>
+                                        <span class="text-content line-clamp-2">Save Size</span>
                                         <i
                                             class="sort-indicator fa-solid fa-sort shrink-0 text-gray-300 dark:text-gray-500"></i>
                                     </button>
                                 </th>
-                                <th scope="col" class="px-6 py-3 w-[18%]" data-sort-key="time" aria-sort="none">
+                                <th scope="col" class="px-6 py-3 w-[22%]" data-sort-key="time" aria-sort="none">
                                     <button type="button" data-i18n="main.newest_modified_time"
                                         class="sort-header flex w-full items-center gap-1.5 text-left uppercase text-inherit transition-colors duration-150 hover:text-gray-900 dark:hover:text-white">
-                                        <span class="text-content truncate">Newest Modified Time</span>
+                                        <span class="text-content line-clamp-2">Newest Modified Time</span>
                                         <i
                                             class="sort-indicator fa-solid fa-sort shrink-0 text-gray-300 dark:text-gray-500"></i>
                                     </button>
                                 </th>
-                                <th scope="col" class="px-6 py-3 truncate w-[13%] text-center" data-i18n="main.more">
+                                <th scope="col" class="px-4 py-3 truncate w-[10%] text-center" data-i18n="main.more">
                                     <span class="text-content">More</span>
                                 </th>
                             </tr>
@@ -905,21 +923,21 @@
                 </div>
 
                 <!-- Backup and database update button -->
-                <div class="mt-4 mb-2 flex flex-row items-center">
+                <div class="mt-4 mb-2 flex flex-row items-center gap-2">
                     <button id="backup-button" type="button" data-i18n="main.backup_selected"
-                        class="select-none whitespace-nowrap text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 me-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-                        <i id="backup-icon" class="fa-solid fa-arrow-right-long mr-1"></i>
+                        class="btn btn-primary whitespace-nowrap">
+                        <i id="backup-icon" class="fa-solid fa-arrow-right-long"></i>
                         <span id="backup-text" class="text-content">Backup Selected Games</span>
                     </button>
 
                     <button id="backup-selection-menu" type="button" disabled
-                        class="selection-menu-button select-none inline-flex items-center justify-center me-2 px-3 py-2.5 rounded-lg text-gray-900 bg-gray-200 hover:bg-gray-300 dark:text-white dark:bg-gray-700 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed">
+                        class="selection-menu-button btn px-3 text-gray-900 bg-gray-200 enabled:hover:bg-gray-300 dark:text-white dark:bg-gray-700 dark:enabled:hover:bg-gray-600">
                         <i class="fa-solid fa-ellipsis text-base" aria-hidden="true"></i>
                     </button>
 
                     <button id="update-database" type="button" data-i18n="main.update_database"
-                        class="select-none ml-auto text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-green-500 dark:hover:bg-green-600">
-                        <i id="update-database-icon" class="fa-solid fa-rotate mr-1"></i>
+                        class="btn btn-success ml-auto">
+                        <i id="update-database-icon" class="fa-solid fa-rotate"></i>
                         <span id="update-database-text" class="text-content">Update Database</span>
                     </button>
                 </div>
@@ -948,10 +966,10 @@
                     </p>
                     <p id="restore-summary-total-failed-container" class="hidden mb-4"
                         data-i18n="summary.total_restore_failed">
-                        <i class="fa-solid fa-xmark mr-1 text-red-700"></i>
+                        <i class="fa-solid fa-xmark mr-1 text-red-600 dark:text-red-400"></i>
                         <span id="restore-summary-total-failed" class="text-content">Failed to restore x games</span>
                         <button id="restore-failed-learn-more" type="button"
-                            class="ms-2 text-blue-500 text-lg font-medium underline" data-i18n="alert.learn_more">
+                            class="ms-2 text-lg font-medium text-blue-600 underline dark:text-blue-400" data-i18n="alert.learn_more">
                             <span class="text-content">Learn More</span>
                         </button>
                     </p>
@@ -969,8 +987,8 @@
 
                 <div class="mt-8">
                     <button id="restore-summary-done" type="button" data-i18n="summary.done"
-                        class="animate-fadeIn hidden text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-                        <i class="fa-solid fa-check mr-1"></i>
+                        class="animate-fadeIn hidden btn btn-primary">
+                        <i class="fa-solid fa-check"></i>
                         <span class="text-content">Done</span>
                     </button>
                 </div>
@@ -979,69 +997,73 @@
             <!-- Restore content -->
             <div id="restore-content" class="hidden">
                 <div class="pb-4 bg-white dark:bg-gray-900 sticky top-0 flex flex-row justify-between items-center">
-                    <label for="table-search" class="sr-only">Search</label>
+                    <label for="restore-search" class="sr-only">Search</label>
                     <div class="relative mt-1">
                         <div
                             class="absolute inset-y-0 rtl:inset-r-0 inset-s-0 flex items-center ps-3 pointer-events-none">
                             <i class="fa-solid fa-magnifying-glass text-gray-500 dark:text-gray-400" aria-hidden="true"></i>
                         </div>
                         <input type="text" id="restore-search"
-                            class="block py-2 pt-2 ps-10 text-sm text-gray-900 border border-gray-300 rounded-lg w-80 bg-gray-50 focus:outline-hidden dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
-                            data-i18n-placeholder="main.search_for_games">
+                            class="peer field w-80 py-2 px-10 dark:bg-gray-700"
+                            data-i18n-placeholder="main.search_for_games" placeholder="Search for games">
+                        <button type="button" id="restore-search-clear" data-i18n-title="main.clear_search"
+                            class="absolute inset-y-0 end-0 flex items-center px-3 text-gray-400 transition-colors duration-150 hover:text-gray-900 peer-placeholder-shown:hidden dark:hover:text-white">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
                     </div>
                     <div class="text-right">
                         <p id="restore-selected-count" class="text-lg text-gray-900 dark:text-white"></p>
-                        <p id="restore-selected-size" class="text-sm text-gray-500 dark:text-gray-40e"></p>
+                        <p id="restore-selected-size" class="text-sm text-gray-500 dark:text-gray-400"></p>
                     </div>
                 </div>
 
                 <!-- Restore table -->
                 <div
-                    class="table-container table-height shadow-md rounded-lg overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                    class="table-container table-height scroll-area rounded-lg shadow-md">
                     <table class="w-full table-fixed text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
                         <thead
-                            class="sticky top-0 text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                            class="table-head sticky top-0 z-10">
                             <tr>
                                 <th scope="col" class="w-[6%] py-3 pl-4">
                                     <div class="flex items-center">
                                         <input id="restore-checkbox-all-search" type="checkbox"
-                                            class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded-sm focus:outline-hidden dark:ring-offset-gray-800 dark:bg-gray-700 dark:border-gray-600">
+                                            class="check">
                                         <label for="restore-checkbox-all-search" class="sr-only">checkbox</label>
                                     </div>
                                 </th>
                                 <th scope="col" class="pr-6 py-3 w-[26%]" data-sort-key="title" aria-sort="none">
                                     <button type="button" data-i18n="main.game_name"
                                         class="sort-header flex w-full items-center gap-1.5 text-left uppercase text-inherit transition-colors duration-150 hover:text-gray-900 dark:hover:text-white">
-                                        <span class="text-content truncate">Game Name</span>
+                                        <span class="text-content line-clamp-2">Game Name</span>
                                         <i
                                             class="sort-indicator fa-solid fa-sort shrink-0 text-gray-300 dark:text-gray-500"></i>
                                     </button>
                                 </th>
-                                <th scope="col" class="px-6 py-3 w-[21%]" data-sort-key="count" aria-sort="none">
+                                <th scope="col" class="px-6 py-3 w-[20%]" data-sort-key="count" aria-sort="none">
                                     <button type="button" data-i18n="main.backup_count"
                                         class="sort-header flex w-full items-center gap-1.5 text-left uppercase text-inherit transition-colors duration-150 hover:text-gray-900 dark:hover:text-white">
-                                        <span class="text-content truncate">Number of Backups</span>
+                                        <span class="text-content line-clamp-2">Number of Backups</span>
                                         <i
                                             class="sort-indicator fa-solid fa-sort shrink-0 text-gray-300 dark:text-gray-500"></i>
                                     </button>
                                 </th>
-                                <th scope="col" class="px-6 py-3 w-[16%]" data-sort-key="size" aria-sort="none">
+                                <th scope="col" class="px-4 py-3 w-[16%]" data-sort-key="size" aria-sort="none">
                                     <button type="button" data-i18n="main.backup_size"
                                         class="sort-header flex w-full items-center gap-1.5 text-left uppercase text-inherit transition-colors duration-150 hover:text-gray-900 dark:hover:text-white">
-                                        <span class="text-content truncate">Backup Size</span>
+                                        <span class="text-content line-clamp-2">Backup Size</span>
                                         <i
                                             class="sort-indicator fa-solid fa-sort shrink-0 text-gray-300 dark:text-gray-500"></i>
                                     </button>
                                 </th>
-                                <th scope="col" class="px-6 py-3 w-[18%]" data-sort-key="time" aria-sort="none">
+                                <th scope="col" class="px-6 py-3 w-[22%]" data-sort-key="time" aria-sort="none">
                                     <button type="button" data-i18n="main.newest_backup_time"
                                         class="sort-header flex w-full items-center gap-1.5 text-left uppercase text-inherit transition-colors duration-150 hover:text-gray-900 dark:hover:text-white">
-                                        <span class="text-content truncate">Newest Backup Time</span>
+                                        <span class="text-content line-clamp-2">Newest Backup Time</span>
                                         <i
                                             class="sort-indicator fa-solid fa-sort shrink-0 text-gray-300 dark:text-gray-500"></i>
                                     </button>
                                 </th>
-                                <th scope="col" class="px-6 py-3 truncate w-[13%] text-center" data-i18n="main.more">
+                                <th scope="col" class="px-4 py-3 truncate w-[10%] text-center" data-i18n="main.more">
                                     <span class="text-content">More</span>
                                 </th>
                             </tr>
@@ -1053,15 +1075,15 @@
                 </div>
 
                 <!-- Restore button -->
-                <div class="mt-4 mb-2 flex flex-row items-center">
+                <div class="mt-4 mb-2 flex flex-row items-center gap-2">
                     <button id="restore-button" type="button" data-i18n="main.restore_selected"
-                        class="select-none whitespace-nowrap text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 me-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-                        <i id="restore-icon" class="fa-solid fa-arrow-right-long mr-1"></i>
+                        class="btn btn-primary whitespace-nowrap">
+                        <i id="restore-icon" class="fa-solid fa-arrow-right-long"></i>
                         <span id="restore-text" class="text-content">Restore Selected Games</span>
                     </button>
 
                     <button id="restore-selection-menu" type="button" disabled
-                        class="selection-menu-button select-none inline-flex items-center justify-center me-2 px-3 py-2.5 rounded-lg text-gray-900 bg-gray-200 hover:bg-gray-300 dark:text-white dark:bg-gray-700 dark:hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed">
+                        class="selection-menu-button btn px-3 text-gray-900 bg-gray-200 enabled:hover:bg-gray-300 dark:text-white dark:bg-gray-700 dark:enabled:hover:bg-gray-600">
                         <i class="fa-solid fa-ellipsis text-base" aria-hidden="true"></i>
                     </button>
                 </div>
@@ -1071,287 +1093,282 @@
         <!-- Tab 3: Custom Games -->
         <div class="hidden rounded-lg" id="custom" role="tabpanel" aria-labelledby="custom-tab">
             <div id="custom-content" data-accordion="collapse"
-                class="custom-height overflow-y-auto scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
+                class="custom-height scroll-area">
             </div>
 
             <!-- Custom Buttons -->
-            <div class="flex mt-4">
+            <div class="flex items-center gap-2 mt-4 mb-2">
                 <button type="button" id="custom-save-all" data-i18n="custom.save_all"
-                    class="select-none text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-                    <i class="fa-solid fa-floppy-disk mr-1"></i>
+                    class="btn btn-primary">
+                    <i class="fa-solid fa-floppy-disk"></i>
                     <span class="text-content">Save All</span>
                 </button>
 
                 <button type="button" id="custom-view-path-syntax" data-i18n="custom.view_path_syntax"
-                    class="select-none ml-auto text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 mb-2 dark:bg-green-500 dark:hover:bg-green-600">
-                    <i class="fa-solid fa-book-open mr-1"></i>
+                    class="btn btn-success ml-auto">
+                    <i class="fa-solid fa-book-open"></i>
                     <span class="text-content">View Path Syntax</span>
                 </button>
                 <button type="button" id="custom-add-game" data-i18n="custom.add_game"
-                    class="select-none ml-2 text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 mb-2 dark:bg-green-500 dark:hover:bg-green-600">
-                    <i class="fa-solid fa-plus mr-1"></i>
+                    class="btn btn-success">
+                    <i class="fa-solid fa-plus"></i>
                     <span class="text-content">Add Game</span>
                 </button>
             </div>
 
             <!-- Path Syntax Guide -->
-            <div id="path-syntax-guide"
-                class="hidden animate-fadeInShift overflow-x-hidden fixed top-0 right-0 left-0 z-50 px-30 py-10 justify-center items-center w-full md:inset-0 scrollbar scrollbar-w-2 scrollbar-h-2 scrollbar-track-rounded-full scrollbar-thumb-rounded-full scrollbar-track-white scrollbar-thumb-slate-300 dark:scrollbar-track-gray-800 dark:scrollbar-thumb-slate-600">
-                <div class="relative overflow-x-auto shadow-md sm:rounded-lg">
-                    <div
-                        class="p-5 text-lg font-semibold text-left rtl:text-right text-gray-900 bg-white dark:text-white dark:bg-gray-800">
-                        <div class="flex items-start justify-between">
-                            <div>
-                                <span class="text-content" data-i18n="custom.path_syntax_guide">Path Syntax
-                                    Guide</span>
-                                <p class="mt-1 text-sm font-normal text-gray-500 dark:text-gray-400 text-content"
-                                    data-i18n="custom.path_syntax_guide_desc">
-                                    ...
-                                </p>
-                            </div>
-                            <button type="button" id="path-syntax-guide-close"
-                                class="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 shrink-0 ms-auto inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white">
+            <div id="path-syntax-guide" tabindex="-1" aria-hidden="true" class="dialog hidden">
+                <div class="relative p-4 w-full max-w-4xl max-h-full">
+                    <div class="dialog-card">
+                        <div class="dialog-header">
+                            <h3 class="dialog-title" data-i18n="custom.path_syntax_guide">
+                                <i class="fa-solid fa-book-open mr-2"></i>
+                                <span class="text-content">Path Syntax Guide</span>
+                            </h3>
+                            <button type="button" id="path-syntax-guide-close" class="icon-btn ms-auto">
                                 <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                                 <span class="sr-only">Close modal</span>
                             </button>
                         </div>
+
+                        <div class="dialog-body scroll-area space-y-5">
+                            <p class="text-sm text-gray-500 dark:text-gray-400 text-content" data-i18n="custom.path_syntax_guide_desc">...</p>
+
+                            <div>
+                                <h4 class="mb-2 text-base font-semibold text-gray-900 dark:text-white text-content" data-i18n="custom.wildcards_section">Wildcards</h4>
+                                <table class="w-full rounded-lg overflow-hidden text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
+                                    <thead class="table-head">
+                                        <tr>
+                                            <th scope="col" class="px-4 py-3 w-24 text-content" data-i18n="custom.symbol">Symbol
+                                            </th>
+                                            <th scope="col" class="px-4 py-3 text-content" data-i18n="custom.meaning">Meaning</th>
+                                            <th scope="col" class="px-4 py-3 text-content" data-i18n="custom.example">Example</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-mono font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                *
+                                            </th>
+                                            <td class="px-4 py-3 text-content" data-i18n="custom.wildcard_star">Any number of
+                                                characters, including none, within a single file or folder name</td>
+                                            <td class="px-4 py-3 font-mono whitespace-nowrap">
+                                                <span class="text-gray-900 dark:text-gray-100">slot*.sav</span>
+                                                <i class="fa-solid fa-arrow-right-long mx-3 text-gray-400 dark:text-gray-500"></i>
+                                                <span>slot.sav, slot1.sav, slot10.sav</span>
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-mono font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                ?
+                                            </th>
+                                            <td class="px-4 py-3 text-content" data-i18n="custom.wildcard_question">Exactly one
+                                                character</td>
+                                            <td class="px-4 py-3 font-mono whitespace-nowrap">
+                                                <span class="text-gray-900 dark:text-gray-100">slot?.sav</span>
+                                                <i class="fa-solid fa-arrow-right-long mx-3 text-gray-400 dark:text-gray-500"></i>
+                                                <span>slot1.sav, slot2.sav</span>
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-mono font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                **
+                                            </th>
+                                            <td class="px-4 py-3 text-content" data-i18n="custom.wildcard_globstar">Any number of
+                                                folder levels, including none</td>
+                                            <td class="px-4 py-3 font-mono whitespace-nowrap">
+                                                <span class="text-gray-900 dark:text-gray-100">Saves\**\*.sav</span>
+                                                <i class="fa-solid fa-arrow-right-long mx-3 text-gray-400 dark:text-gray-500"></i>
+                                                <span>Saves\a.sav, Saves\Slot1\b.sav</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div>
+                                <h4 class="mb-2 text-base font-semibold text-gray-900 dark:text-white text-content" data-i18n="custom.placeholders_section">Placeholders</h4>
+                                <table class="w-full rounded-lg overflow-hidden text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
+                                    <thead class="table-head">
+                                        <tr>
+                                            <th scope="col" class="px-4 py-3 text-content" data-i18n="custom.placeholder">
+                                                Placeholder</th>
+                                            <th scope="col" class="px-4 py-3 text-content" data-i18n="custom.resolved_path">Resolved
+                                                Path</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr class="table-row-line"
+                                            data-i18n="custom.game_install_path">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|game}}
+                                            </th>
+                                            <td class="px-4 py-3 text-content">{game_install_path}</td>
+                                        </tr>
+                                        <tr class="table-row-line"
+                                            data-i18n="custom.steam_install_path">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|steam}}
+                                            </th>
+                                            <td class="px-4 py-3 text-content">{steam_install_path}</td>
+                                        </tr>
+                                        <tr class="table-row-line"
+                                            data-i18n="custom.ubi_install_path">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|ubisoftconnect}}
+                                            </th>
+                                            <td class="px-4 py-3 text-content">{ubisoft_install_path}</td>
+                                        </tr>
+                                        <tr class="table-row-line"
+                                            data-i18n="custom.os_username">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|username}}
+                                            </th>
+                                            <td class="px-4 py-3 text-content">{os_username}</td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|userprofile}}
+                                            </th>
+                                            <td class="px-4 py-3" data-i18n="custom.os_username">
+                                                C:\Users\<span class="text-content">{os_username}</span>
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|userprofile/documents}}
+                                            </th>
+                                            <td class="px-4 py-3" data-i18n="custom.os_username">
+                                                C:\Users\<span class="text-content">{os_username}</span>\Documents
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i
+                                                    class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|userprofile/appdata/locallow}}
+                                            </th>
+                                            <td class="px-4 py-3" data-i18n="custom.os_username">
+                                                C:\Users\<span class="text-content">{os_username}</span>\AppData\LocalLow
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|appdata}}
+                                            </th>
+                                            <td class="px-4 py-3" data-i18n="custom.os_username">
+                                                C:\Users\<span class="text-content">{os_username}</span>\AppData\Roaming
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|localappdata}}
+                                            </th>
+                                            <td class="px-4 py-3" data-i18n="custom.os_username">
+                                                C:\Users\<span class="text-content">{os_username}</span>\AppData\Local
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|programfiles}}
+                                            </th>
+                                            <td class="px-4 py-3">C:\Program Files</td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|programdata}}
+                                            </th>
+                                            <td class="px-4 py-3">C:\ProgramData</td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|public}}
+                                            </th>
+                                            <td class="px-4 py-3">C:\Users\Public</td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|windir}}
+                                            </th>
+                                            <td class="px-4 py-3">C:\Windows</td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|hkcu}}
+                                            </th>
+                                            <td class="px-4 py-3">HKEY_CURRENT_USER</td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|hklm}}
+                                            </th>
+                                            <td class="px-4 py-3">HKEY_LOCAL_MACHINE</td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|wow64}}
+                                            </th>
+                                            <td class="px-4 py-3">HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node</td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|osxhome}}
+                                            </th>
+                                            <td class="px-4 py-3" data-i18n="custom.os_username">
+                                                /Users/<span class="text-content">{os_username}</span>
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|linuxhome}}
+                                            </th>
+                                            <td class="px-4 py-3" data-i18n="custom.os_username">
+                                                /home/<span class="text-content">{os_username}</span>
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|xdgdatahome}}
+                                            </th>
+                                            <td class="px-4 py-3" data-i18n="custom.os_username">
+                                                /home/<span class="text-content">{os_username}</span>/.local/share
+                                            </td>
+                                        </tr>
+                                        <tr class="table-row-line">
+                                            <th scope="row"
+                                                class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                                <i class="cursor-pointer fa-solid fa-copy mr-2 text-gray-400 transition-colors duration-150 hover:text-blue-500"></i>{{p|xdgconfighome}}
+                                            </th>
+                                            <td class="px-4 py-3" data-i18n="custom.os_username">
+                                                /home/<span class="text-content">{os_username}</span>/.config
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
-
-                    <!-- Wildcards section -->
-                    <table class="w-full text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
-                        <caption
-                            class="px-5 pb-3 text-base font-semibold text-left rtl:text-right text-gray-900 bg-white dark:text-white dark:bg-gray-800 text-content"
-                            data-i18n="custom.wildcards_section">Wildcards</caption>
-                        <thead class="text-xs text-gray-700 bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
-                            <tr>
-                                <th scope="col" class="px-6 py-3 w-24 text-content" data-i18n="custom.symbol">Symbol
-                                </th>
-                                <th scope="col" class="px-6 py-3 text-content" data-i18n="custom.meaning">Meaning</th>
-                                <th scope="col" class="px-6 py-3 text-content" data-i18n="custom.example">Example</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-mono font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    *
-                                </th>
-                                <td class="px-6 py-4 text-content" data-i18n="custom.wildcard_star">Any number of
-                                    characters, including none, within a single file or folder name</td>
-                                <td class="px-6 py-4 font-mono whitespace-nowrap">
-                                    <span class="text-gray-900 dark:text-gray-100">slot*.sav</span>
-                                    <i class="fa-solid fa-arrow-right-long mx-3 text-gray-400 dark:text-gray-500"></i>
-                                    <span>slot.sav, slot1.sav, slot10.sav</span>
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-mono font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    ?
-                                </th>
-                                <td class="px-6 py-4 text-content" data-i18n="custom.wildcard_question">Exactly one
-                                    character</td>
-                                <td class="px-6 py-4 font-mono whitespace-nowrap">
-                                    <span class="text-gray-900 dark:text-gray-100">slot?.sav</span>
-                                    <i class="fa-solid fa-arrow-right-long mx-3 text-gray-400 dark:text-gray-500"></i>
-                                    <span>slot1.sav, slot2.sav</span>
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-mono font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    **
-                                </th>
-                                <td class="px-6 py-4 text-content" data-i18n="custom.wildcard_globstar">Any number of
-                                    folder levels, including none</td>
-                                <td class="px-6 py-4 font-mono whitespace-nowrap">
-                                    <span class="text-gray-900 dark:text-gray-100">Saves\**\*.sav</span>
-                                    <i class="fa-solid fa-arrow-right-long mx-3 text-gray-400 dark:text-gray-500"></i>
-                                    <span>Saves\a.sav, Saves\Slot1\b.sav</span>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-
-                    <!-- Placeholders section -->
-                    <table class="w-full text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
-                        <caption
-                            class="px-5 pt-5 pb-3 text-base font-semibold text-left rtl:text-right text-gray-900 bg-white dark:text-white dark:bg-gray-800 text-content"
-                            data-i18n="custom.placeholders_section">Placeholders</caption>
-                        <thead class="text-xs text-gray-700 bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
-                            <tr>
-                                <th scope="col" class="px-6 py-3 text-content" data-i18n="custom.placeholder">
-                                    Placeholder</th>
-                                <th scope="col" class="px-6 py-3 text-content" data-i18n="custom.resolved_path">Resolved
-                                    Path</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200"
-                                data-i18n="custom.game_install_path">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|game}}
-                                </th>
-                                <td class="px-6 py-4 text-content">{game_install_path}</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200"
-                                data-i18n="custom.steam_install_path">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|steam}}
-                                </th>
-                                <td class="px-6 py-4 text-content">{steam_install_path}</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200"
-                                data-i18n="custom.ubi_install_path">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|ubisoftconnect}}
-                                </th>
-                                <td class="px-6 py-4 text-content">{ubisoft_install_path}</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200"
-                                data-i18n="custom.os_username">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|username}}
-                                </th>
-                                <td class="px-6 py-4 text-content">{os_username}</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|userprofile}}
-                                </th>
-                                <td class="px-6 py-4" data-i18n="custom.os_username">
-                                    C:\Users\<span class="text-content">{os_username}</span>
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|userprofile/documents}}
-                                </th>
-                                <td class="px-6 py-4" data-i18n="custom.os_username">
-                                    C:\Users\<span class="text-content">{os_username}</span>\Documents
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i
-                                        class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|userprofile/appdata/locallow}}
-                                </th>
-                                <td class="px-6 py-4" data-i18n="custom.os_username">
-                                    C:\Users\<span class="text-content">{os_username}</span>\AppData\LocalLow
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|appdata}}
-                                </th>
-                                <td class="px-6 py-4" data-i18n="custom.os_username">
-                                    C:\Users\<span class="text-content">{os_username}</span>\AppData\Roaming
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|localappdata}}
-                                </th>
-                                <td class="px-6 py-4" data-i18n="custom.os_username">
-                                    C:\Users\<span class="text-content">{os_username}</span>\AppData\Local
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|programfiles}}
-                                </th>
-                                <td class="px-6 py-4">C:\Program Files</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|programdata}}
-                                </th>
-                                <td class="px-6 py-4">C:\ProgramData</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|public}}
-                                </th>
-                                <td class="px-6 py-4">C:\Users\Public</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|windir}}
-                                </th>
-                                <td class="px-6 py-4">C:\Windows</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|hkcu}}
-                                </th>
-                                <td class="px-6 py-4">HKEY_CURRENT_USER</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|hklm}}
-                                </th>
-                                <td class="px-6 py-4">HKEY_LOCAL_MACHINE</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|wow64}}
-                                </th>
-                                <td class="px-6 py-4">HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node</td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|osxhome}}
-                                </th>
-                                <td class="px-6 py-4" data-i18n="custom.os_username">
-                                    /Users/<span class="text-content">{os_username}</span>
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|linuxhome}}
-                                </th>
-                                <td class="px-6 py-4" data-i18n="custom.os_username">
-                                    /home/<span class="text-content">{os_username}</span>
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|xdgdatahome}}
-                                </th>
-                                <td class="px-6 py-4" data-i18n="custom.os_username">
-                                    /home/<span class="text-content">{os_username}</span>/.local/share
-                                </td>
-                            </tr>
-                            <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 border-gray-200">
-                                <th scope="row"
-                                    class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    <i class="cursor-pointer fa-solid fa-copy mr-2"></i>{{p|xdgconfighome}}
-                                </th>
-                                <td class="px-6 py-4" data-i18n="custom.os_username">
-                                    /home/<span class="text-content">{os_username}</span>/.config
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
                 </div>
             </div>
         </div>

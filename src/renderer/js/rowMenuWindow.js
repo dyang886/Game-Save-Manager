@@ -64,10 +64,17 @@ function render(payload) {
     document.documentElement.classList.toggle('dark', payload.theme === 'dark');
 
     itemList.replaceChildren(...(payload.items || []).map(createItem));
+    // Unseen until placed, then animated in
+    menuRoot.classList.replace('animate-menuIn', 'opacity-0');
     measureAndReport(payload.token);
 }
 
 window.api.receive('render-row-menu', render);
+
+window.api.receive('row-menu-shown', (above) => {
+    menuRoot.style.setProperty('--menu-from', above ? '6px' : '-6px');
+    menuRoot.classList.replace('opacity-0', 'animate-menuIn');
+});
 
 itemList.addEventListener('click', (event) => {
     const button = event.target.closest('.row-menu-item');

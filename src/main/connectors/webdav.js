@@ -341,6 +341,7 @@ function webdavConnector() {
 
     function newAccount(details) {
         const { origin, href } = serverAddress(details.url);
+        saved = false;  // stored once connected
         return {
             url: href,
             username: String(details.username || ''),
@@ -434,11 +435,13 @@ function webdavConnector() {
                 await reach();
                 const found = await contents(account.folder);
                 if (found && found.length && !isMarked(found)) throw new Error(i18next.t('cloud.folder_in_use'));
-                saved = true;
-                store.save(account);
             }
             if (!account) throw signInRequired();
             await appFolder();
+            if (details) {
+                saved = true;
+                store.save(account);
+            }
             const { host } = server();
             return { account: account.username ? `${account.username}@${host}` : host };
         },
@@ -484,10 +487,11 @@ function webdavConnector() {
             }
         },
 
+        // The account stays stored, to fill in the sign-in form
         async disconnect() {
             account = null;
+            saved = false;
             closeConnections();
-            await store.clear();
         },
 
         list,
@@ -534,5 +538,12 @@ function webdavConnector() {
 
 // Looking at the server's folders before signing in saves nothing
 webdavConnector.browse = (details) => webdavConnector().browse(details);
+
+// The sign-in form as it last connected
+webdavConnector.lastDetails = () => {
+    const account = store.load();
+    return account && { url: account.url, username: account.username, password: account.password, folder: pathText(account.folder) };
+};
+webdavConnector.forgetDetails = () => store.clear();
 
 module.exports = webdavConnector;

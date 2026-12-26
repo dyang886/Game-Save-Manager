@@ -80,6 +80,7 @@
         "pin_on_top": "Fixar no topo",
         "unpin": "Desafixar",
         "search_for_games": "Buscar jogos",
+        "clear_search": "Limpar busca",
         "selected_games_count": "{{count}} de {{total}} jogos selecionados",
         "total_backup_size": "Tamanho total dos salvamentos: {{size}}",
         "total_restore_size": "Tamanho total dos backups: {{size}}",
@@ -156,8 +157,8 @@
         "folder_name": "Nome da pasta",
         "duplicate_names_title": "Nomes de jogos duplicados",
         "duplicate_names_message": "Renomeie as seguintes entradas para que tenham nomes únicos:",
-        "unsaved_changes_title": "Alterações não salvas",
-        "unsaved_changes_message": "Há alterações não salvas na aba Jogos personalizados. Sair sem salvar?"
+        "unsaved_changes_title": "Sair sem salvar?",
+        "unsaved_changes_message": "As alterações nos jogos personalizados ainda não foram salvas e serão perdidas."
     },
     "alert": {
         "no_games_selected": "Nenhum jogo selecionado",
@@ -344,6 +345,7 @@
         "webdav_folder": "Pasta",
         "browse": "Procurar",
         "connect": "Conectar",
+        "forget_details": "Esquecer dados salvos",
         "connecting": "Conectando...",
         "webdav_address_invalid": "Digite o endereço do servidor, como https://example.com/dav",
         "http_local_only": "Use https:// para este servidor. http:// só é permitido na sua rede local.",

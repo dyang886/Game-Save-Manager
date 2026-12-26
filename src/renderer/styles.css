@@ -1,10 +1,5 @@
 @import "tailwindcss";
 
-@plugin 'tailwind-scrollbar' {
-    nocompatible: true;
-    preferredStrategy: 'pseudoelements';
-}
-
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -12,6 +7,7 @@
     --animate-fadeOut: fadeOut 0.3s ease-in-out forwards;
     --animate-fadeInShift: fadeInShift 0.3s ease-in-out forwards;
     --animate-fadeOutShift: fadeOutShift 0.3s ease-in-out forwards;
+    --animate-menuIn: menuIn 0.15s ease-out forwards;
 
     @keyframes fadeIn {
         from {
@@ -55,6 +51,177 @@
             opacity: 0;
             transform: translateY(-10px);
         }
+    }
+
+    /* From the button's side, below or above it */
+    @keyframes menuIn {
+        from {
+            opacity: 0;
+            transform: translateY(var(--menu-from, -6px));
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}
+
+/* One look per kind of control; utilities in the markup still win over these */
+@layer components {
+    /* Buttons */
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-transparent text-sm font-medium select-none transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed;
+    }
+
+    .btn-sm {
+        @apply px-3.5 py-1.5;
+    }
+
+    .btn-primary {
+        @apply text-white bg-blue-700 enabled:hover:bg-blue-800 dark:bg-blue-600 dark:enabled:hover:bg-blue-700;
+    }
+
+    .btn-success {
+        @apply text-white bg-green-600 enabled:hover:bg-green-700;
+    }
+
+    .btn-danger {
+        @apply text-white bg-red-600 enabled:hover:bg-red-700;
+    }
+
+    .btn-warning {
+        @apply text-white bg-yellow-500 enabled:hover:bg-yellow-600 dark:bg-yellow-600 dark:enabled:hover:bg-yellow-500;
+    }
+
+    .btn-secondary {
+        @apply text-white bg-gray-500 enabled:hover:bg-gray-600;
+    }
+
+    /* Only for signing in to a cloud storage */
+    .btn-sign-in {
+        @apply text-gray-900 bg-white border-gray-300 enabled:hover:bg-gray-100 dark:text-white dark:bg-gray-800 dark:border-gray-500 dark:enabled:hover:bg-gray-900;
+    }
+
+    .btn-ghost {
+        @apply text-gray-700 enabled:hover:bg-gray-200 dark:text-gray-300 dark:enabled:hover:bg-gray-600;
+    }
+
+    .icon-btn {
+        @apply inline-flex items-center justify-center size-8 shrink-0 rounded-lg text-sm text-gray-400 transition-colors duration-150 hover:bg-gray-200 hover:text-gray-900 dark:hover:bg-gray-600 dark:hover:text-white;
+    }
+
+    .btn,
+    .icon-btn,
+    .path-btn,
+    .trash-btn {
+        @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500;
+    }
+
+    /* Fields */
+    .field-label {
+        @apply block mb-1 text-sm font-medium text-gray-900 dark:text-white;
+    }
+
+    .field {
+        @apply block w-full p-2.5 rounded-lg border border-gray-300 bg-gray-50 text-sm text-gray-900 outline-none transition-colors duration-150 focus:border-blue-500 disabled:opacity-60 dark:border-gray-600 dark:bg-gray-600 dark:text-white dark:placeholder-gray-400 dark:focus:border-blue-400;
+    }
+
+    /* The number inputs' chevron, at the same distance from the edge */
+    .select {
+        @apply appearance-none select-none pe-8 bg-no-repeat;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 472 536'%3E%3Cpath fill='%2399a1af' stroke='%2399a1af' stroke-width='24' d='M201.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L224 338.7 54.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z'/%3E%3C/svg%3E");
+        background-position: right 0.55rem center;
+        background-size: auto 0.63rem;
+    }
+
+    /* Checkboxes and radio buttons */
+    .check {
+        @apply size-4 shrink-0 accent-blue-600;
+    }
+
+    .dark .check,
+    .dark .select {
+        color-scheme: dark;
+    }
+
+    /* A path with the button that chooses it */
+    .path-field {
+        @apply flex;
+    }
+
+    .path-field > .field {
+        @apply grow min-w-0 rounded-e-none border-e-0;
+    }
+
+    .path-btn {
+        @apply shrink-0 px-3.5 rounded-e-lg border border-gray-300 bg-gray-50 text-sm text-gray-500 transition-colors duration-150 hover:bg-gray-200 hover:text-gray-900 dark:border-gray-600 dark:border-s-gray-500 dark:bg-gray-600 dark:text-gray-300 dark:hover:bg-gray-500 dark:hover:text-white;
+    }
+
+    .path-field > .field:focus + .path-btn {
+        @apply border-blue-500 dark:border-blue-400;
+    }
+
+    /* Removes the path beside it */
+    .trash-btn {
+        @apply inline-flex items-center justify-center self-stretch shrink-0 px-3.5 rounded-lg border border-gray-300 bg-gray-50 text-sm text-red-600 transition-colors duration-150 hover:border-red-600 hover:bg-red-600 hover:text-white dark:border-gray-600 dark:bg-gray-600 dark:text-red-400 dark:hover:border-red-600 dark:hover:bg-red-600 dark:hover:text-white;
+    }
+
+    /* Dialogs, shown by swapping "hidden" for "flex" */
+    .dialog {
+        @apply fixed inset-0 z-50 items-center justify-center max-h-[calc(100%-1rem)] overflow-x-hidden animate-fadeInShift;
+    }
+
+    .dialog-card {
+        @apply relative bg-white rounded-lg shadow-xl dark:bg-gray-700;
+    }
+
+    /* Keeps the scrollbar inside the rounded corner when there is no footer */
+    .dialog-card:has(> .dialog-body:last-child) {
+        @apply overflow-hidden;
+    }
+
+    .dialog-header {
+        @apply flex items-start justify-between gap-3 p-5 border-b border-gray-200 dark:border-gray-600;
+    }
+
+    .dialog-title {
+        @apply text-xl font-semibold text-gray-900 dark:text-white;
+    }
+
+    .dialog-body {
+        @apply p-5 max-h-[calc(100vh-250px)];
+    }
+
+    .dialog-footer {
+        @apply flex items-center justify-end gap-3 p-5 border-t border-gray-200 dark:border-gray-600;
+    }
+
+    /* Tables */
+    .table-head {
+        @apply text-xs uppercase text-gray-700 bg-gray-50 dark:text-gray-300 dark:bg-gray-700;
+    }
+
+    .table-row-line {
+        @apply bg-white border-b border-gray-200 last:border-b-0 hover:bg-gray-50 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700/60;
+    }
+
+    /* Inside a dialog, set off from its background */
+    .dialog .table-head {
+        @apply bg-gray-100 dark:bg-gray-800;
+    }
+
+    .dialog .table-row-line {
+        @apply bg-gray-50 hover:bg-gray-100 dark:bg-[#2d3748] dark:border-gray-800 dark:hover:bg-gray-600;
+    }
+
+    .scroll-area {
+        @apply overflow-y-auto;
+        scrollbar-color: var(--color-slate-300) var(--color-white);
+    }
+
+    .dark .scroll-area {
+        scrollbar-color: var(--color-slate-600) var(--color-gray-800);
     }
 }
 

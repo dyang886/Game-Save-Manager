@@ -417,6 +417,7 @@ function s3Connector() {
         const endpoint = endpointOf(details.endpoint);
         const bucket = String(details.bucket || '').trim();
         if (!bucket || /[\s/\\]/.test(bucket)) throw new Error(i18next.t('cloud.s3_bucket_required'));
+        saved = false;  // stored once connected
         return {
             endpoint,
             region: String(details.region || '').trim() || regionOf(new URL(endpoint).hostname),
@@ -480,11 +481,13 @@ function s3Connector() {
                 // Written even where it is, as a wrong endpoint can allow reading but not writing (Wasabi)
                 await putObject(prefix + MARKER, Buffer.from(`${APP_NAME}\n`));
                 account.marked = true;
-                saved = true;
-                store.save(account);
             }
             if (!account) throw signInRequired();
             await appFolder();
+            if (details) {
+                saved = true;
+                store.save(account);
+            }
             return { account: `${server().base.host}/${account.bucket}` };
         },
 
@@ -527,10 +530,11 @@ function s3Connector() {
             }
         },
 
+        // The account stays stored, to fill in the sign-in form
         async disconnect() {
             account = null;
+            saved = false;
             closeConnections();
-            await store.clear();
         },
 
         list,
@@ -586,5 +590,14 @@ function s3Connector() {
 
 // Looking at the bucket's folders before signing in saves nothing
 s3Connector.browse = (details) => s3Connector().browse(details);
+
+// The sign-in form as it last connected, the region empty where the endpoint gives it
+s3Connector.lastDetails = () => {
+    const account = store.load();
+    if (!account) return null;
+    const { endpoint, region, bucket, accessKey, secretKey, folder } = account;
+    return { endpoint, region: region === regionOf(new URL(endpoint).hostname) ? '' : region, bucket, accessKey, secretKey, folder: pathText(folder) };
+};
+s3Connector.forgetDetails = () => store.clear();
 
 module.exports = s3Connector;

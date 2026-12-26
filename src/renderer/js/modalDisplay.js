@@ -133,12 +133,12 @@ export async function showManageBackupsModal(wikiId) {
                 dateDisplay = `${permanentIcon}<span class="backup-date-text">${formattedDate}</span>${renameIcon}`;
             }
 
-            return `<tr class="bg-white border-b dark:bg-[#2d3748] dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-600" data-custom-name="${backup.custom_name || ''}" data-backup-time="${backup.time}">
+            return `<tr class="table-row-line" data-custom-name="${backup.custom_name || ''}" data-backup-time="${backup.time}">
                 <td class="px-4 py-3 font-medium text-gray-900 dark:text-white">
                     <div class="flex items-center">
-                        <div class="rename-mode hidden items-center bg-white dark:bg-gray-700 rounded-md border border-gray-300 dark:border-gray-600">
-                            <input type="text" class="backup-name-input pl-3 py-2 flex-1 min-w-0 bg-transparent border-0 text-gray-900 text-sm focus:outline-none dark:text-white placeholder-gray-500 dark:placeholder-gray-400" placeholder="${enterBackupNameLabel}" />
-                            <button type="button" class="confirm-rename-btn px-3 py-2 text-green-500 hover:text-green-600 transition-colors duration-150">
+                        <div class="rename-mode hidden items-center bg-white dark:bg-gray-700 rounded-lg border border-gray-300 focus-within:border-blue-500 dark:border-gray-600 dark:focus-within:border-blue-400">
+                            <input type="text" class="backup-name-input w-36 pl-3 py-1.5 bg-transparent border-0 text-gray-900 text-sm focus:outline-none dark:text-white placeholder-gray-500 dark:placeholder-gray-400" placeholder="${enterBackupNameLabel}" />
+                            <button type="button" class="confirm-rename-btn px-3 py-1.5 text-green-500 hover:text-green-600 transition-colors duration-150">
                                 <i class="fa-solid fa-check"></i>
                             </button>
                         </div>
@@ -148,19 +148,19 @@ export async function showManageBackupsModal(wikiId) {
                     </div>
                     ${origin}
                 </td>
-                <td class="px-6 py-3">${backupSize}</td>
-                <td class="px-6 py-3 text-center">
+                <td class="px-4 py-3 whitespace-nowrap">${backupSize}</td>
+                <td class="px-4 py-3 text-center">
                     <div class="flex justify-center gap-2">
-                        <button type="button" class="restore-backup-btn inline-flex items-center px-3 py-1 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors duration-150 dark:bg-blue-700 dark:hover:bg-blue-600" data-backup-date="${backup.date}">
-                            <i class="fa-solid fa-arrow-left mr-1"></i>
+                        <button type="button" class="restore-backup-btn btn btn-sm btn-primary" data-backup-date="${backup.date}">
+                            <i class="fa-solid fa-arrow-left"></i>
                             ${restoreLabel}
                         </button>
-                        <button type="button" class="permanent-backup-btn inline-flex items-center px-3 py-1 text-sm font-medium text-white bg-yellow-500 hover:bg-yellow-600 rounded-md transition-colors duration-150 dark:bg-yellow-600 dark:hover:bg-yellow-500" data-backup-date="${backup.date}" data-is-permanent="${backup.is_permanent}">
-                            <i class="fa-solid fa-star mr-1"></i>
+                        <button type="button" class="permanent-backup-btn btn btn-sm btn-warning" data-backup-date="${backup.date}" data-is-permanent="${backup.is_permanent}">
+                            <i class="fa-solid fa-star"></i>
                             ${backup.is_permanent ? removePermanentLabel : makePermanentLabel}
                         </button>
-                        <button type="button" class="delete-backup-btn inline-flex items-center px-3 py-1 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors duration-150 dark:bg-red-700 dark:hover:bg-red-600" data-backup-date="${backup.date}">
-                            <i class="fa-solid fa-trash mr-1"></i>
+                        <button type="button" class="delete-backup-btn btn btn-sm btn-danger" data-backup-date="${backup.date}">
+                            <i class="fa-solid fa-trash"></i>
                             ${deleteLabel}
                         </button>
                     </div>
@@ -170,13 +170,13 @@ export async function showManageBackupsModal(wikiId) {
         .join('');
 
     const tableHtml = `
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto rounded-lg">
             <table class="w-full text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
-                <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-200 rounded-t-lg">
+                <thead class="table-head">
                     <tr>
-                        <th scope="col" class="px-4 py-3 rounded-tl-lg">${backupTimeLabel}</th>
-                        <th scope="col" class="px-6 py-3">${backupSizeLabel}</th>
-                        <th scope="col" class="px-6 py-3 text-center rounded-tr-lg">${actionLabel}</th>
+                        <th scope="col" class="px-4 py-3">${backupTimeLabel}</th>
+                        <th scope="col" class="px-4 py-3 whitespace-nowrap">${backupSizeLabel}</th>
+                        <th scope="col" class="px-4 py-3 text-center">${actionLabel}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -187,19 +187,19 @@ export async function showManageBackupsModal(wikiId) {
     `;
 
     const footerButtonsHtml = `
-        <div class="mt-4 flex flex-wrap items-center justify-between border-t border-gray-200 dark:border-gray-700 pt-4">
-            <button type="button" id="modal-open-backup-folder" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 dark:bg-gray-700 dark:text-white dark:border-gray-600 dark:hover:bg-gray-600">
-                <i class="fa-solid fa-folder-open mr-2"></i>
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <button type="button" id="modal-open-backup-folder" class="btn btn-secondary">
+                <i class="fa-solid fa-folder-open"></i>
                 ${openBackupFolderLabel}
             </button>
 
             <div class="flex gap-3">
-                <button type="button" id="modal-browse-local-save" class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 dark:bg-gray-700 dark:text-white dark:border-gray-600 dark:hover:bg-gray-600">
-                    <i class="fa-solid fa-folder-open mr-2"></i>
+                <button type="button" id="modal-browse-local-save" class="btn btn-secondary">
+                    <i class="fa-solid fa-folder-open"></i>
                     ${browseLocalSaveLabel}
                 </button>
-                <button type="button" id="modal-delete-local-save" class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-70 dark:bg-red-700 dark:hover:bg-red-600">
-                    <i class="fa-solid fa-trash mr-2"></i>
+                <button type="button" id="modal-delete-local-save" class="btn btn-danger">
+                    <i class="fa-solid fa-trash"></i>
                     ${deleteLocalSaveLabel}
                 </button>
             </div>
@@ -287,7 +287,7 @@ export async function showManageBackupsModal(wikiId) {
                 // Update star icon/custom name on modal
                 if (newIsPermanent) {
                     btn.dataset.isPermanent = 'true';
-                    btn.innerHTML = `<i class="fa-solid fa-star mr-1"></i>${removePermanentLabel}`;
+                    btn.innerHTML = `<i class="fa-solid fa-star"></i>${removePermanentLabel}`;
 
                     updateBackupDateDisplay(backupDateDisplay, backupDate, customName, true);
 
@@ -297,7 +297,7 @@ export async function showManageBackupsModal(wikiId) {
                     }
                 } else {
                     btn.dataset.isPermanent = 'false';
-                    btn.innerHTML = `<i class="fa-solid fa-star mr-1"></i>${makePermanentLabel}`;
+                    btn.innerHTML = `<i class="fa-solid fa-star"></i>${makePermanentLabel}`;
 
                     updateBackupDateDisplay(backupDateDisplay, backupDate, customName, false);
                 }
@@ -538,7 +538,7 @@ export async function showAutoBackupModal(target) {
             ? await window.i18n.translate('main.auto_backup_failures', { count: status.failCount })
             : '';
         statusHtml = `
-            <div class="mb-4 p-3 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg">
+            <div class="p-3 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg">
                 <p class="text-sm text-green-800 dark:text-green-200">
                     <i class="fa-solid fa-circle-check mr-1"></i>
                     <strong>${statusActiveLabel}</strong> — ${modeDisplay}
@@ -549,11 +549,11 @@ export async function showAutoBackupModal(target) {
         `;
     } else if (several) {
         statusHtml = alreadyRunning > 0
-            ? `<p class="mb-4 text-sm text-gray-600 dark:text-gray-300">${await window.i18n.translate('main.auto_backup_replace_note', { count: alreadyRunning })}</p>`
+            ? `<p class="text-sm text-gray-600 dark:text-gray-300">${await window.i18n.translate('main.auto_backup_replace_note', { count: alreadyRunning })}</p>`
             : '';
     } else {
         statusHtml = `
-            <div class="mb-4 p-3 bg-gray-50 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg">
+            <div class="p-3 bg-gray-50 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg">
                 <p class="text-sm text-gray-600 dark:text-gray-300">
                     <i class="fa-solid fa-circle-xmark mr-1"></i>
                     ${statusInactiveLabel}
@@ -563,27 +563,24 @@ export async function showAutoBackupModal(target) {
     }
 
     modalContent.innerHTML = `
-        <p class="text-base font-medium text-gray-900 dark:text-white mb-4">${gameTitle}</p>
+        <p class="text-base font-medium text-gray-900 dark:text-white">${gameTitle}</p>
         ${statusHtml}
         <div id="auto-backup-config" class="${isActive ? 'hidden' : ''}">
-            <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">${modeLabel}</label>
+            <label class="field-label">${modeLabel}</label>
             <div class="flex flex-col gap-2 mb-4">
                 <label class="flex items-center cursor-pointer">
-                    <input type="radio" name="auto-backup-mode" value="interval" ${currentMode === 'interval' ? 'checked' : ''}
-                        class="w-4 h-4 text-blue-600 dark:text-blue-500 bg-gray-100 dark:bg-gray-700 dark:border-gray-600">
+                    <input type="radio" name="auto-backup-mode" value="interval" ${currentMode === 'interval' ? 'checked' : ''} class="check">
                     <span class="ms-2 text-sm text-gray-900 dark:text-gray-300">${modeIntervalLabel}</span>
                 </label>
                 <label class="flex items-center cursor-pointer">
-                    <input type="radio" name="auto-backup-mode" value="watcher" ${currentMode === 'watcher' ? 'checked' : ''}
-                        class="w-4 h-4 text-blue-600 dark:text-blue-500 bg-gray-100 dark:bg-gray-700 dark:border-gray-600">
+                    <input type="radio" name="auto-backup-mode" value="watcher" ${currentMode === 'watcher' ? 'checked' : ''} class="check">
                     <span class="ms-2 text-sm text-gray-900 dark:text-gray-300">${modeWatcherLabel}</span>
                 </label>
             </div>
 
             <div id="auto-backup-interval-config" class="${currentMode === 'watcher' ? 'hidden' : ''}">
-                <label class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">${intervalLabel}</label>
-                <input type="number" id="auto-backup-interval" value="${currentInterval}" min="1"
-                    class="mb-4 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:outline-hidden block w-full p-2.5 dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
+                <label class="field-label">${intervalLabel}</label>
+                <input type="number" id="auto-backup-interval" value="${currentInterval}" min="1" class="field" />
             </div>
         </div>
     `;
@@ -609,12 +606,12 @@ export async function showAutoBackupModal(target) {
     // A start for several games leaves the button disabled
     confirmButton.disabled = false;
     if (isActive) {
-        confirmButton.innerHTML = `<i class="fa-solid fa-circle-stop mr-1"></i><span class="text-content">${disableLabel}</span>`;
-        confirmButton.className = confirmButton.className.replace(/bg-blue-700 hover:bg-blue-800/, 'bg-red-600 hover:bg-red-700').replace(/dark:bg-blue-600 dark:hover:bg-blue-700/, 'dark:bg-red-700 dark:hover:bg-red-600');
+        confirmButton.innerHTML = `<i class="fa-solid fa-circle-stop"></i><span class="text-content">${disableLabel}</span>`;
     } else {
-        confirmButton.innerHTML = `<i class="fa-solid fa-stopwatch pro-timer mr-1"></i><span class="text-content">${enableLabel}</span>`;
-        confirmButton.className = confirmButton.className.replace(/bg-red-600 hover:bg-red-700/, 'bg-blue-700 hover:bg-blue-800').replace(/dark:bg-red-700 dark:hover:bg-red-600/, 'dark:bg-blue-600 dark:hover:bg-blue-700');
+        confirmButton.innerHTML = `<i class="fa-solid fa-stopwatch pro-timer"></i><span class="text-content">${enableLabel}</span>`;
     }
+    confirmButton.classList.toggle('btn-danger', isActive);
+    confirmButton.classList.toggle('btn-primary', !isActive);
 
     const handleClose = () => {
         modal.classList.add('hidden');
@@ -744,13 +741,13 @@ export async function showHiddenGamesModal() {
         const unhideLabel = await window.i18n.translate('main.unhide');
 
         const rowsHtml = sortedGames.map(game => `
-            <tr class="bg-white border-b dark:bg-[#2d3748] dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-600" data-wiki-id="${game.wikiId}">
+            <tr class="table-row-line" data-wiki-id="${game.wikiId}">
                 <td class="px-4 py-3 font-medium wrap-break-word text-gray-900 dark:text-white">${game.displayTitle}</td>
                 <td class="px-4 py-3 whitespace-nowrap">${game.backupCount}</td>
                 <td class="px-4 py-3 whitespace-nowrap">${game.latestBackup}</td>
                 <td class="px-4 py-3 text-center">
-                    <button type="button" class="unhide-game-btn inline-flex items-center whitespace-nowrap px-3 py-1 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors duration-150 dark:bg-blue-700 dark:hover:bg-blue-600" data-id="${game.wikiId}">
-                        <i class="fa-solid fa-eye mr-1"></i>
+                    <button type="button" class="unhide-game-btn btn btn-sm btn-primary whitespace-nowrap" data-id="${game.wikiId}">
+                        <i class="fa-solid fa-eye"></i>
                         ${unhideLabel}
                     </button>
                 </td>
@@ -758,14 +755,14 @@ export async function showHiddenGamesModal() {
         `).join('');
 
         modalContent.innerHTML = `
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto rounded-lg">
                 <table class="w-full table-fixed text-sm text-left rtl:text-right text-gray-500 dark:text-gray-400">
-                    <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-200">
+                    <thead class="table-head">
                         <tr>
-                            <th scope="col" class="px-4 py-3 rounded-tl-lg">${gameNameLabel}</th>
+                            <th scope="col" class="px-4 py-3">${gameNameLabel}</th>
                             <th scope="col" class="px-4 py-3 w-44 whitespace-nowrap">${backupCountLabel}</th>
                             <th scope="col" class="px-4 py-3 w-44 whitespace-nowrap">${newestBackupLabel}</th>
-                            <th scope="col" class="px-4 py-3 w-36 whitespace-nowrap text-center rounded-tr-lg">${actionLabel}</th>
+                            <th scope="col" class="px-4 py-3 w-36 whitespace-nowrap text-center">${actionLabel}</th>
                         </tr>
                     </thead>
                     <tbody>

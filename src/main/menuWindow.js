@@ -45,6 +45,8 @@ function createMenuWindow(parent) {
         alwaysOnTop: true,
         // The shadow is CSS so it follows the rounded corners, not the window frame.
         hasShadow: false,
+        // Without Windows' own fade, which only plays the first time: the page animates every opening
+        thickFrame: false,
         // Never take focus, so clicking the menu cannot blur the parent.
         focusable: false,
         type: 'toolbar',
@@ -64,7 +66,7 @@ function attachParentListeners(parent) {
     if (parentListeners && parentListeners.parent === parent) return;
 
     // Any parent movement invalidates the anchor, so dismiss instead of chasing it.
-    const dismiss = () => hideRowMenu();
+    const dismiss = () => dismissRowMenu();
     const events = ['move', 'resize', 'blur', 'minimize', 'hide'];
     events.forEach(name => parent.on(name, dismiss));
     parentListeners = { parent, dismiss, events };
@@ -195,6 +197,7 @@ function placeAndShowRowMenu(size) {
     if (!menuWindow.isVisible()) {
         menuWindow.showInactive();
     }
+    menuWindow.webContents.send('row-menu-shown', openUp);
     visible = true;
 }
 
@@ -211,8 +214,17 @@ function hideRowMenu() {
     visible = false;
 }
 
+// Closed from outside the page, which has to forget its open button
+function dismissRowMenu() {
+    hideRowMenu();
+    if (parentWindow && !parentWindow.isDestroyed()) {
+        parentWindow.webContents.send('row-menu-dismissed');
+    }
+}
+
 module.exports = {
     showRowMenu,
     placeAndShowRowMenu,
     hideRowMenu,
+    dismissRowMenu,
 };

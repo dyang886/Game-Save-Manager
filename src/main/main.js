@@ -500,6 +500,9 @@ ipcMain.handle('cloud-browse', async (event, connectorId, details) => {
     }
 });
 
+ipcMain.handle('cloud-last-details', () => cloudSync.lastDetails());
+ipcMain.handle('cloud-forget-details', (event, connectorId) => cloudSync.forgetDetails(connectorId));
+
 ipcMain.on('cloud-dismiss-notice', () => {
     cloudSync.dismissNotice();
 });

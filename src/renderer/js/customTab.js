@@ -46,7 +46,7 @@ function setupCustomPage() {
 
     pathSyntaxButton.addEventListener('click', () => {
         modalOverlay.classList.remove('hidden');
-        pathSyntaxGuide.classList.remove('hidden');
+        pathSyntaxGuide.classList.replace('hidden', 'flex');
     });
 
     pathSyntaxGuide.addEventListener('click', (event) => {
@@ -72,7 +72,7 @@ function setupCustomPage() {
 
     pathSyntaxGuideClose.addEventListener('click', () => {
         modalOverlay.classList.add('hidden');
-        pathSyntaxGuide.classList.add('hidden');
+        pathSyntaxGuide.classList.replace('flex', 'hidden');
     });
 
     loadEntriesFromJson();
@@ -164,7 +164,7 @@ function createCustomEntry() {
         <div class="custom-entry flex flex-col bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 mb-2 mr-2 overflow-hidden">
             <div class="custom-entry-header flex items-center justify-between w-full px-5 py-4 font-medium text-gray-900 dark:text-white cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-150">
                 <div class="flex items-center gap-2 flex-1 min-w-0">
-                    <div class="rename-mode hidden flex-1 min-w-0 items-center bg-white dark:bg-gray-700 rounded-md border border-gray-300 dark:border-gray-600">
+                    <div class="rename-mode hidden flex-1 min-w-0 items-center bg-white dark:bg-gray-700 rounded-lg border border-gray-300 focus-within:border-blue-500 dark:border-gray-600 dark:focus-within:border-blue-400">
                         <input type="text" class="custom-entry-title-input pl-3 py-3 flex-1 min-w-0 bg-transparent border-0 text-gray-900 text-sm focus:outline-none dark:text-white"
                             data-i18n-placeholder="custom.enter_game_name" placeholder="Please enter game name" />
                         <button type="button" class="custom-entry-confirm-rename px-3 py-2 text-green-500 hover:text-green-600 transition-colors duration-150">
@@ -179,7 +179,7 @@ function createCustomEntry() {
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </div>
-                <i data-accordion-icon class="custom-entry-dropdown fa-solid fa-chevron-up shrink-0 text-gray-500 transition-transform duration-300 ml-3" aria-hidden="true"></i>
+                <i data-accordion-icon class="custom-entry-dropdown fa-solid fa-chevron-down shrink-0 text-gray-400 transition-transform duration-300 ml-3" aria-hidden="true"></i>
             </div>
 
             <div class="collapsed-content hidden border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-5 py-4">
@@ -189,15 +189,15 @@ function createCustomEntry() {
                         <input type="checkbox" class="game-install-folder-toggle absolute inset-0 appearance-none focus:outline-none" />
                     </div>
                     <span class="my-1.5 ms-3 text-sm font-medium text-gray-700 dark:text-gray-300 select-none text-content" data-i18n="custom.add_game_install_folder">Add Game Install Folder Name</span>
-                    <input type="text" class="folder-name-input hidden grow bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-md p-2 ml-2 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
+                    <input type="text" class="folder-name-input hidden field w-auto grow ml-3 dark:bg-gray-700"
                         data-i18n-placeholder="custom.folder_name" placeholder="Folder name">
                 </div>
 
                 <div class="collapsed-rows"></div>
 
-                <button type="button" class="custom-add-path select-none inline text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 mt-2 dark:bg-green-500 dark:hover:bg-green-600"
+                <button type="button" class="custom-add-path btn btn-success mt-1"
                     data-i18n="custom.add_path">
-                    <i class="fa-solid fa-plus mr-1"></i>
+                    <i class="fa-solid fa-plus"></i>
                     <span class="text-content">Add Path</span>
                 </button>
             </div>
@@ -207,21 +207,22 @@ function createCustomEntry() {
 
 function createCollapsedRow() {
     return `
-        <div class="collapsed-row flex items-center gap-2 mb-3 px-5">
-            <select class="custom-backup-type-dropdown shrink-0 w-24 bg-white border border-gray-300 text-gray-900 text-sm rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+        <div class="collapsed-row flex items-center gap-2 mb-3">
+            <select class="custom-backup-type-dropdown field select shrink-0 w-28 dark:bg-gray-700">
                 <option value="file" data-i18n="custom.file" class="text-content">File</option>
                 <option value="folder" data-i18n="custom.folder" class="text-content">Folder</option>
                 <option value="registry" data-i18n="custom.registry" class="text-content">Registry</option>
             </select>
 
-            <input type="text" class="custom-path-select-input flex-1 bg-white border border-gray-300 text-gray-900 text-sm rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
-                data-i18n-placeholder="settings.select_path" placeholder="Select a path">
+            <div class="path-field grow min-w-0">
+                <input type="text" class="custom-path-select-input field dark:bg-gray-700"
+                    data-i18n-placeholder="settings.select_path" placeholder="Select a path">
+                <button type="button" class="custom-path-select-button path-btn dark:bg-gray-700 dark:hover:bg-gray-600">
+                    <i class="fa-solid fa-folder-open"></i>
+                </button>
+            </div>
 
-            <button type="button" class="custom-path-select-button shrink-0 text-white bg-blue-600 hover:bg-blue-700 focus:outline-none font-medium rounded-md text-sm px-3 py-2 transition-colors duration-150 dark:bg-blue-700 dark:hover:bg-blue-600">
-                <i class="fa-solid fa-ellipsis"></i>
-            </button>
-
-            <button type="button" class="custom-delete-collapsed-row shrink-0 text-white bg-red-600 hover:bg-red-700 focus:outline-none font-medium rounded-md text-sm px-3 py-2 transition-colors duration-150 dark:bg-red-700 dark:hover:bg-red-600">
+            <button type="button" class="custom-delete-collapsed-row trash-btn dark:bg-gray-700 dark:hover:bg-red-600">
                 <i class="fa-solid fa-trash"></i>
             </button>
         </div>

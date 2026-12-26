@@ -80,6 +80,7 @@
         "pin_on_top": "置顶",
         "unpin": "取消置顶",
         "search_for_games": "搜索游戏",
+        "clear_search": "清空搜索",
         "selected_games_count": "已选择 {{count}}/{{total}} 个游戏",
         "total_backup_size": "总存档大小：{{size}}",
         "total_restore_size": "总备份大小：{{size}}",
@@ -156,8 +157,8 @@
         "folder_name": "文件夹名称",
         "duplicate_names_title": "游戏名称重复",
         "duplicate_names_message": "请重命名以下条目以确保唯一性：",
-        "unsaved_changes_title": "未保存的更改",
-        "unsaved_changes_message": "您在自定义游戏标签页中有未保存的更改。是否不保存并离开？"
+        "unsaved_changes_title": "确定要离开吗？",
+        "unsaved_changes_message": "您对自定义游戏的更改尚未保存，离开后将会丢失。"
     },
     "alert": {
         "no_games_selected": "没有选择游戏",
@@ -344,6 +345,7 @@
         "webdav_folder": "文件夹",
         "browse": "浏览",
         "connect": "连接",
+        "forget_details": "清除已保存的信息",
         "connecting": "正在连接...",
         "webdav_address_invalid": "请输入服务器地址，例如 https://example.com/dav",
         "http_local_only": "请对此服务器使用 https://。http:// 仅允许用于本地网络。",

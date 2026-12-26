@@ -12,6 +12,9 @@ document.addEventListener('DOMContentLoaded', () => {
     setupTableSorting('restore');
 });
 
+// Windows focuses the first tab at launch, which would draw a focus box on it
+window.addEventListener('focus', () => document.activeElement.blur(), { once: true });
+
 window.api.receive('apply-language', () => {
     updateTranslations(document);
     updateSelectedCountAndSize('backup');
@@ -64,7 +67,7 @@ function initializeTabs() {
     const options = {
         defaultTabId: 'backup',
         activeClasses: 'text-blue-600 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-400 border-blue-600 dark:border-blue-500',
-        inactiveClasses: 'text-gray-500 hover:text-gray-600 dark:text-gray-400 border-gray-100 hover:border-gray-300 dark:border-gray-700 dark:hover:text-gray-300',
+        inactiveClasses: 'text-gray-500 hover:text-gray-600 dark:text-gray-400 border-transparent hover:border-gray-300 dark:hover:border-gray-600 dark:hover:text-gray-300',
     };
 
     if (tabsElement) {
@@ -75,6 +78,9 @@ function initializeTabs() {
 
         tabElements.forEach(tab => {
             tab.triggerEl.addEventListener('click', async () => {
+                // Reloading the open tab would drop unsaved changes
+                if (!tab.targetEl.classList.contains('hidden')) return;
+
                 // Check for unsaved changes in custom tab before leaving it
                 const currentCustomTab = tabElements.find(t => t.id === 'custom' && !t.targetEl.classList.contains('hidden'));
                 if (currentCustomTab && tab.id !== 'custom') {
@@ -291,6 +297,12 @@ function setupSearchFilter(tabName) {
             row.style.display = matches ? '' : 'none';
         });
     });
+
+    document.getElementById(`${tabName}-search-clear`).addEventListener('click', () => {
+        searchInput.value = '';
+        searchInput.dispatchEvent(new Event('input'));
+        searchInput.focus();
+    });
 }
 
 export function setIcon(row, iconName, show) {
@@ -325,15 +337,15 @@ export async function getPlatformIcons() {
 export function createBackupTableRow(gameTitle, platformIcons, backupSize, newestBackupTime, wikiPageId) {
     const row = document.createElement('tr');
     row.setAttribute('data-wiki-id', wikiPageId);
-    row.classList.add('bg-white', 'border-b', 'dark:bg-gray-800', 'dark:border-gray-700', 'hover:bg-gray-50', 'dark:hover:bg-gray-600');
+    row.classList.add('table-row-line');
     row.innerHTML = `
         <td class="py-4 pl-4">
             <div class="flex items-center">
-                <input type="checkbox" class="row-checkbox w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded-sm focus:outline-hidden dark:bg-gray-700 dark:border-gray-600">
+                <input type="checkbox" class="row-checkbox check">
                 <label class="sr-only">checkbox</label>
             </div>
         </td>
-        <th scope="row" class="pr-6 py-4 wrap-break-words font-medium text-gray-900 dark:text-white">
+        <th scope="row" class="pr-6 py-4 wrap-break-word font-medium text-gray-900 dark:text-white">
             <span data-icon="pin" class="hidden"><i class="fa-solid fa-thumbtack text-red-500 mr-2"></i></span>
             <span data-icon="star" class="hidden"><i class="fa-solid fa-star text-yellow-500 mr-2"></i></span>
             <span data-icon="timer" class="hidden"><i class="fa-solid fa-stopwatch pro-timer text-green-500 mr-2"></i></span>
@@ -343,15 +355,14 @@ export function createBackupTableRow(gameTitle, platformIcons, backupSize, newes
         <td class="px-6 py-4 truncate">
             ${platformIcons}
         </td>
-        <td class="px-6 py-4 truncate backup-size">
+        <td class="px-4 py-4 truncate backup-size">
             ${backupSize}
         </td>
         <td class="px-6 py-4 truncate newest-backup-time">
             ${newestBackupTime}
         </td>
-        <td class="px-6 py-4 truncate text-center">
-            <button class="row-menu-button inline-flex items-center p-2 text-sm font-medium text-center text-gray-900 hover:bg-transparent focus:outline-hidden dark:text-white"
-                type="button">
+        <td class="px-4 py-4 truncate text-center">
+            <button type="button" class="row-menu-button icon-btn -my-1 text-gray-900 dark:text-white">
                 <i class="fa-solid fa-ellipsis text-base" aria-hidden="true"></i>
             </button>
         </td>
@@ -362,15 +373,15 @@ export function createBackupTableRow(gameTitle, platformIcons, backupSize, newes
 export function createRestoreTableRow(gameTitle, backupCount, backupSize, newestBackupTime, wikiPageId) {
     const row = document.createElement('tr');
     row.setAttribute('data-wiki-id', wikiPageId);
-    row.classList.add('bg-white', 'border-b', 'dark:bg-gray-800', 'dark:border-gray-700', 'hover:bg-gray-50', 'dark:hover:bg-gray-600');
+    row.classList.add('table-row-line');
     row.innerHTML = `
         <td class="py-4 pl-4">
             <div class="flex items-center">
-                <input type="checkbox" class="row-checkbox w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded-sm focus:outline-hidden dark:bg-gray-700 dark:border-gray-600">
+                <input type="checkbox" class="row-checkbox check">
                 <label class="sr-only">checkbox</label>
             </div>
         </td>
-        <th scope="row" class="pr-6 py-4 wrap-break-words font-medium text-gray-900 dark:text-white">
+        <th scope="row" class="pr-6 py-4 wrap-break-word font-medium text-gray-900 dark:text-white">
             <span data-icon="pin" class="hidden"><i class="fa-solid fa-thumbtack text-red-500 mr-2"></i></span>
             <span data-icon="star" class="hidden"><i class="fa-solid fa-star text-yellow-500 mr-2"></i></span>
             <span data-icon="timer" class="hidden"><i class="fa-solid fa-stopwatch pro-timer text-green-500 mr-2"></i></span>
@@ -380,15 +391,14 @@ export function createRestoreTableRow(gameTitle, backupCount, backupSize, newest
         <td class="px-6 py-4 truncate backup-count">
             ${backupCount}
         </td>
-        <td class="px-6 py-4 truncate backup-size">
+        <td class="px-4 py-4 truncate backup-size">
             ${backupSize}
         </td>
         <td class="px-6 py-4 truncate newest-backup-time">
             ${newestBackupTime}
         </td>
-        <td class="px-6 py-4 truncate text-center">
-            <button class="row-menu-button inline-flex items-center p-2 text-sm font-medium text-center text-gray-900 hover:bg-transparent focus:outline-hidden dark:text-white"
-                type="button">
+        <td class="px-4 py-4 truncate text-center">
+            <button type="button" class="row-menu-button icon-btn -my-1 text-gray-900 dark:text-white">
                 <i class="fa-solid fa-ellipsis text-base" aria-hidden="true"></i>
             </button>
         </td>
@@ -924,6 +934,9 @@ function setupRowMenu() {
         openForButton = null;
         handleMenuAction(action);
     });
+    window.api.receive('row-menu-dismissed', () => {
+        openForButton = null;
+    });
 
     document.addEventListener('click', async (event) => {
         const button = event.target.closest('.row-menu-button, .selection-menu-button');
@@ -952,6 +965,8 @@ function setupRowMenu() {
     document.querySelectorAll('#main-tab button[role="tab"]').forEach((tab) => {
         tab.addEventListener('click', closeMenu);
     });
+    // Every dialog comes with the overlay
+    new MutationObserver(closeMenu).observe(document.getElementById('modal-overlay'), { attributeFilter: ['class'] });
 }
 
 // ======================================================================

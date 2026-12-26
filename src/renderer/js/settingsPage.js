@@ -26,6 +26,7 @@ const FORMS = {
 
 let cloudState = null;
 let choosingFolder = false;  // while the browser has the folder page
+let formsFilled = false;
 
 window.api.receive('open-settings-modal', () => {
     showSettingsModal();
@@ -117,10 +118,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 showAlert('warning', await window.i18n.translate('cloud.connect_failed', { error }));
             }
         });
+
+        element(`${storage}-forget`).addEventListener('click', async () => {
+            await window.api.invoke('cloud-forget-details', storage);
+            element(`cloud-${storage}`).reset();
+            element(`${storage}-forget`).classList.add('hidden');
+            revealSecret(storage, false);
+        });
     }
 
     element('cloud-sign-in-cancel').addEventListener('click', () => window.api.send('cloud-cancel-connect'));
-    element('cloud-disconnect').addEventListener('click', () => window.api.invoke('cloud-disconnect'));
+    element('cloud-disconnect').addEventListener('click', async () => {
+        await fillForms();
+        window.api.invoke('cloud-disconnect');
+    });
     element('cloud-open-folder').addEventListener('click', () => window.api.send('cloud-open-folder'));
     element('cloud-choose-cancel').addEventListener('click', () => window.api.send('cloud-cancel-connect'));
     element('cloud-notice-dismiss').addEventListener('click', () => window.api.send('cloud-dismiss-notice'));
@@ -178,6 +189,17 @@ async function revealSecret(storage, shown) {
 
 const secretField = (storage) => element(`${storage}-${FORMS[storage].fields[FORMS[storage].secret]}`);
 const formDetails = (storage) => Object.fromEntries(Object.entries(FORMS[storage].fields).map(([name, id]) => [name, element(`${storage}-${id}`).value]));
+
+// The forms as they last connected
+async function fillForms() {
+    const last = await window.api.invoke('cloud-last-details');
+    for (const [storage, { fields }] of Object.entries(FORMS)) {
+        const details = last[storage];
+        element(`${storage}-forget`).classList.toggle('hidden', !details);
+        if (details) for (const [name, id] of Object.entries(fields)) element(`${storage}-${id}`).value = details[name];
+    }
+    formsFilled = true;
+}
 
 // The connected card shows one of these rows at a time
 function showCloudRow(name) {
@@ -344,6 +366,8 @@ async function showSettingsModal(section = 'general') {
     selectStorage(offered.includes(settings.cloudConnector) ? settings.cloudConnector : offered[0]);
     setWaiting(null);
     for (const storage of Object.keys(FORMS)) revealSecret(storage, false);
+    // Once, to keep what is typed afterwards
+    if (!cloudState.connector && !formsFilled) await fillForms();
     await renderCloud();
     selectSection(section);
     modal.classList.add('flex');
@@ -411,14 +435,15 @@ async function saveSettings() {
 
 function addGameInstallPath(installPath = '') {
     const row = document.createElement('div');
-    row.className = 'flex mb-2 game-path-item';
+    row.className = 'game-path-item flex items-center gap-2 mb-3';
     row.innerHTML = `
-        <input type="text" readonly
-            class="display-path grow min-w-0 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-l-lg p-2.5 focus:outline-hidden dark:bg-gray-600 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" />
-        <button type="button" class="select-path text-white bg-blue-700 hover:bg-blue-800 focus:outline-hidden font-medium rounded-r-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700">
-            <i class="fa-solid fa-ellipsis"></i>
-        </button>
-        <button type="button" class="remove-path rounded-lg text-white bg-red-600 hover:bg-red-700 focus:outline-hidden font-medium text-sm px-4 py-2 ms-2 dark:bg-red-500 dark:hover:bg-red-600">
+        <div class="path-field grow min-w-0">
+            <input type="text" readonly class="display-path field" />
+            <button type="button" class="select-path path-btn">
+                <i class="fa-solid fa-folder-open"></i>
+            </button>
+        </div>
+        <button type="button" class="remove-path trash-btn">
             <i class="fa-solid fa-trash"></i>
         </button>
     `;

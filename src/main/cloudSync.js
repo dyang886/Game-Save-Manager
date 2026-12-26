@@ -190,6 +190,12 @@ async function chooseFolder(onMoving = () => { }) {
 // A folder chosen in the browser for a sign-in form
 const browse = (connectorId, details) => CONNECTORS[connectorId].browse(details);
 
+// What each sign-in form last connected with, by storage
+const lastDetails = () => Object.fromEntries(Object.entries(CONNECTORS)
+    .map(([id, { lastDetails: last }]) => [id, last && last()])
+    .filter(([, details]) => details));
+const forgetDetails = (connectorId) => CONNECTORS[connectorId].forgetDetails();
+
 function dismissNotice() {
     const cloud = getConnector();
     if (cloud && cloud.dismissNotice) cloud.dismissNotice();
@@ -894,6 +900,8 @@ module.exports = {
     disconnect,
     chooseFolder,
     browse,
+    lastDetails,
+    forgetDetails,
     dismissNotice,
     isConnected,
     sync,

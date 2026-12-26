@@ -19,6 +19,7 @@ const {
     signedGet = () => { throw new Error('Request signing is unavailable in this build'); },
 } = require('./secret_config');
 const { edgeRoutes, edgeRegion } = require('./download');
+const { dismissRowMenu } = require('./menuWindow');
 
 let win;
 let aboutWin;
@@ -121,6 +122,13 @@ const initializeMenu = () => {
     ];
 }
 
+const setAppMenu = () => {
+    const menu = Menu.buildFromTemplate(initializeMenu());
+    // The page gets no click or blur when this opens
+    menu.items[0].submenu.on('menu-will-show', dismissRowMenu);
+    Menu.setApplicationMenu(menu);
+};
+
 // Main window
 const createMainWindow = async () => {
     let main_window_size = [1150, 750];
@@ -145,8 +153,7 @@ const createMainWindow = async () => {
         win.webContents.openDevTools({ mode: "detach" });
     }
     win.loadFile(path.join(__dirname, "../renderer/index.html"));
-    const menu = Menu.buildFromTemplate(initializeMenu());
-    Menu.setApplicationMenu(menu);
+    setAppMenu();
 
     // Hide only while the tray exists, so the window can always come back
     win.on("close", (event) => {
@@ -1244,8 +1251,7 @@ async function saveSettings(keyOrUpdates, value) {
             BrowserWindow.getAllWindows().forEach((window) => {
                 window.webContents.send('apply-language');
             });
-            const menu = Menu.buildFromTemplate(initializeMenu());
-            Menu.setApplicationMenu(menu);
+            setAppMenu();
             updateTray();
         }
 
